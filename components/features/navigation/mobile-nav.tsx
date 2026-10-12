@@ -1,8 +1,20 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Menu, X, Layers, Search, Moon, Sun, Monitor, Type, ChevronDown, ChevronUp, FolderTree, Bookmark } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import {
+  HamburgerMenuIcon,
+  Cross2Icon,
+  LayersIcon,
+  MagnifyingGlassIcon,
+  MoonIcon,
+  SunIcon,
+  DesktopIcon,
+  FontSizeIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  BookmarkIcon,
+} from "@radix-ui/react-icons";
 import { NavTree } from "./nav-tree";
 import { NavFavoritesSection } from "./nav-favorites-section";
 import { NavPage } from "@/types";
@@ -112,7 +124,7 @@ export function MobileNav({
           onClick={() => setIsOpen(true)}
           className="p-2 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
         >
-          <Menu className="w-6 h-6 text-zinc-800 dark:text-zinc-200" />
+          <HamburgerMenuIcon className="w-6 h-6 text-zinc-800 dark:text-zinc-200" />
         </button>
       </header>
 
@@ -141,7 +153,7 @@ export function MobileNav({
                   onClick={() => setIsOpen(false)}
                   className="p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
                 >
-                  <X className="w-5 h-5" />
+                  <Cross2Icon className="w-5 h-5" />
                 </button>
               </div>
 
@@ -155,7 +167,7 @@ export function MobileNav({
                   aria-label="Search knowledge"
                   className="flex items-center gap-2 px-3 py-2 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg w-full"
                 >
-                  <Search className="w-4 h-4 text-zinc-400" />
+                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
                   <span className="text-sm text-zinc-400">Search...</span>
                 </button>
               </div>
@@ -174,7 +186,7 @@ export function MobileNav({
                           : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                       )}
                     >
-                      <FolderTree className="w-3.5 h-3.5" />
+                      <LayersIcon className="w-3.5 h-3.5" />
                       <span>Conocimiento</span>
                     </button>
                     <button
@@ -187,7 +199,7 @@ export function MobileNav({
                           : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                       )}
                     >
-                      <Bookmark className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
+                      <BookmarkIcon className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
                       <span>Estudio</span>
                       {items.length > 0 && (
                         <span className="px-1.5 py-0.2 text-[9px] font-bold rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300">
@@ -225,9 +237,9 @@ export function MobileNav({
                 >
                   <span>Accessibility</span>
                   {isAccessibilityOpen ? (
-                    <ChevronDown className="h-4 w-4" />
+                    <CaretDownIcon className="h-4 w-4" />
                   ) : (
-                    <ChevronUp className="h-4 w-4" />
+                    <CaretUpIcon className="h-4 w-4" />
                   )}
                 </button>
 
@@ -245,7 +257,7 @@ export function MobileNav({
                               : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700"
                           )}
                         >
-                          <Sun className="h-3.5 w-3.5" />
+                          <SunIcon className="h-3.5 w-3.5" />
                           <span>White</span>
                         </button>
                         <button
@@ -257,7 +269,7 @@ export function MobileNav({
                               : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700"
                           )}
                         >
-                          <Moon className="h-3.5 w-3.5" />
+                          <MoonIcon className="h-3.5 w-3.5" />
                           <span>Dark</span>
                         </button>
                         <button
@@ -269,7 +281,7 @@ export function MobileNav({
                               : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700"
                           )}
                         >
-                          <Monitor className="h-3.5 w-3.5" />
+                          <DesktopIcon className="h-3.5 w-3.5" />
                           <span>System</span>
                         </button>
                       </div>
@@ -313,7 +325,7 @@ export function MobileNav({
                         </button>
                       </div>
                       <div className="flex items-center gap-1.5 text-[10px] text-zinc-400">
-                        <Type className="h-3.5 w-3.5" />
+                        <FontSizeIcon className="h-3.5 w-3.5" />
                         Global text scaling
                       </div>
                     </div>

@@ -3,7 +3,13 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, FileText, CornerDownLeft, X, Loader2 } from "lucide-react";
+import {
+  MagnifyingGlassIcon,
+  FileTextIcon,
+  EnterIcon,
+  Cross2Icon,
+  ReloadIcon,
+} from "@radix-ui/react-icons";
 import { useNavigation } from "@/hooks/use-navigation";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { StatusPage } from "@/components/shared/status-page";
@@ -239,7 +245,7 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
                 theme === "light" ? "border-slate-200" : "border-zinc-800"
               )}
             >
-              <Search className={cn("w-5 h-5", theme === "light" ? "text-slate-500" : "text-zinc-500")} />
+              <MagnifyingGlassIcon className={cn("w-5 h-5", theme === "light" ? "text-slate-500" : "text-zinc-500")} />
               <input
                 ref={inputRef}
                 value={query}
@@ -254,7 +260,7 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
                 )}
               />
               {isSearching && (
-                <Loader2 className={cn("w-4 h-4 animate-spin", theme === "light" ? "text-slate-400" : "text-zinc-500")} />
+                <ReloadIcon className={cn("w-4 h-4 animate-spin", theme === "light" ? "text-slate-400" : "text-zinc-500")} />
               )}
               <div
                 className={cn(
@@ -305,7 +311,7 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
                             : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/40"
                       )}
                     >
-                      <FileText
+                      <FileTextIcon
                         className={cn(
                           "w-4 h-4 shrink-0 mt-0.5",
                           index === selectedIndex
@@ -350,7 +356,7 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
                           )}
                         >
                           <span>Select</span>
-                          <CornerDownLeft className="w-3 h-3" />
+                          <EnterIcon className="w-3 h-3" />
                         </div>
                       )}
                     </div>
@@ -360,14 +366,14 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
                 <StatusPage
                   variant="empty"
                   compact
-                  icon={<X className={cn("w-6 h-6", theme === "light" ? "text-slate-400" : "text-zinc-700")} />}
+                  icon={<Cross2Icon className={cn("w-6 h-6", theme === "light" ? "text-slate-400" : "text-zinc-700")} />}
                   badge="EMPTY"
                   heading={null}
                   description={`No se encontraron nodos coincidentes para "${query}"`}
                 />
               ) : (
                 <div className="flex items-center justify-center py-12 gap-3 text-zinc-500 font-mono text-xs">
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <ReloadIcon className="w-4 h-4 animate-spin" />
                   <span>Explorando archivo de conocimiento...</span>
                 </div>
               )}

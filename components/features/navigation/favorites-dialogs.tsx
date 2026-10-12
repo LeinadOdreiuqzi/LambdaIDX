@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Check } from "lucide-react";
+import { Cross2Icon, CheckIcon } from "@radix-ui/react-icons";
 import { useFavorites } from "@/hooks/use-favorites";
 import { FavoriteFolder, PresetColor, PresetIcon } from "@/types/favorites";
 import { getFolderIconComponent } from "./nav-favorites-rail";
@@ -82,7 +82,7 @@ export function FolderModal({ isOpen, onClose, folderToEdit }: FolderModalProps)
             onClick={onClose}
             className="p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
-            <X className="w-4 h-4" />
+            <Cross2Icon className="w-4 h-4" />
           </button>
         </div>
 
@@ -116,7 +116,7 @@ export function FolderModal({ isOpen, onClose, folderToEdit }: FolderModalProps)
                     selectedColor === c.name ? "ring-2 ring-offset-2 ring-indigo-500 scale-110" : "hover:scale-105 opacity-80 hover:opacity-100"
                   }`}
                 >
-                  {selectedColor === c.name && <Check className="w-3.5 h-3.5 text-white" />}
+                  {selectedColor === c.name && <CheckIcon className="w-3.5 h-3.5 text-white" />}
                 </button>
               ))}
             </div>
@@ -216,7 +216,7 @@ export function ResearchNoteModal({
             onClick={onClose}
             className="p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <Cross2Icon className="w-4 h-4" />
           </button>
         </div>
 

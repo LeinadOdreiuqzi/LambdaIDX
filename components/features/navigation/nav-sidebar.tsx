@@ -3,7 +3,19 @@
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, PanelLeftClose, Layers, Moon, Sun, Monitor, Type, ChevronUp, ChevronDown, Plus, FolderTree, Bookmark } from "lucide-react";
+import {
+  MagnifyingGlassIcon,
+  ViewVerticalIcon,
+  LayersIcon,
+  MoonIcon,
+  SunIcon,
+  DesktopIcon,
+  FontSizeIcon,
+  CaretUpIcon,
+  CaretDownIcon,
+  PlusIcon,
+  BookmarkIcon,
+} from "@radix-ui/react-icons";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useNavigation } from "@/hooks/use-navigation";
@@ -128,7 +140,7 @@ export function NavSidebar({
             onClick={toggleSidebar}
             className="p-1.5 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
-            <PanelLeftClose className="w-4 h-4 text-zinc-500" />
+            <ViewVerticalIcon className="w-4 h-4 text-zinc-500" />
           </button>
         </div>
 
@@ -145,7 +157,7 @@ export function NavSidebar({
                 : "bg-zinc-900 border-zinc-800 hover:border-zinc-600"
             )}
           >
-            <Search className={cn("w-4 h-4 transition-colors", theme === "light" ? "text-slate-500" : "text-zinc-400")} />
+            <MagnifyingGlassIcon className={cn("w-4 h-4 transition-colors", theme === "light" ? "text-slate-500" : "text-zinc-400")} />
             <span
               className={cn(
                 "text-sm transition-colors",
@@ -183,7 +195,7 @@ export function NavSidebar({
                     : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                 )}
               >
-                <FolderTree className="w-3.5 h-3.5" />
+                <LayersIcon className="w-3.5 h-3.5" />
                 <span>Conocimiento</span>
               </button>
               <button
@@ -196,7 +208,7 @@ export function NavSidebar({
                     : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                 )}
               >
-                <Bookmark className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
+                <BookmarkIcon className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
                 <span>Estudio</span>
                 {items.length > 0 && (
                   <span className="px-1.5 py-0.2 text-[9px] font-bold rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300">
@@ -229,7 +241,7 @@ export function NavSidebar({
                     className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-md text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
                     title="Create new root science"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <PlusIcon className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -254,9 +266,9 @@ export function NavSidebar({
               >
                 <span>Accessibility</span>
                 {isAccessibilityOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <CaretDownIcon className="h-3.5 w-3.5" />
                 ) : (
-                  <ChevronUp className="h-3.5 w-3.5" />
+                  <CaretUpIcon className="h-3.5 w-3.5" />
                 )}
               </button>
             </div>
@@ -275,7 +287,7 @@ export function NavSidebar({
                           : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700"
                       )}
                     >
-                      <Sun className="h-3.5 w-3.5" />
+                      <SunIcon className="h-3.5 w-3.5" />
                       <span>White</span>
                     </button>
                     <button
@@ -287,7 +299,7 @@ export function NavSidebar({
                           : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700"
                       )}
                     >
-                      <Moon className="h-3.5 w-3.5" />
+                      <MoonIcon className="h-3.5 w-3.5" />
                       <span>Dark</span>
                     </button>
                     <button
@@ -299,7 +311,7 @@ export function NavSidebar({
                           : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700"
                       )}
                     >
-                      <Monitor className="h-3.5 w-3.5" />
+                      <DesktopIcon className="h-3.5 w-3.5" />
                       <span>System</span>
                     </button>
                   </div>
@@ -343,7 +355,7 @@ export function NavSidebar({
                     </button>
                   </div>
                   <div className="flex items-center gap-1.5 px-2 text-[10px] text-zinc-400">
-                    <Type className="h-3.5 w-3.5" />
+                    <FontSizeIcon className="h-3.5 w-3.5" />
                     Global text scaling
                   </div>
                 </div>

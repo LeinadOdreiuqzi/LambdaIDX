@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { List, X } from "lucide-react";
+import { ListBulletIcon, Cross2Icon } from "@radix-ui/react-icons";
 import { motion, AnimatePresence } from "framer-motion";
 import { TableOfContents } from "./table-of-contents";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
@@ -17,7 +17,7 @@ export function MobileTOC() {
         onClick={() => setIsOpen(true)}
         className="p-4 bg-black dark:bg-white text-white dark:text-black rounded-full shadow-2xl flex items-center justify-center group active:scale-95 transition-transform"
       >
-        <List className="w-6 h-6" />
+        <ListBulletIcon className="w-6 h-6" />
       </button>
 
       {/* Bottom Sheet Overlay */}
@@ -45,7 +45,7 @@ export function MobileTOC() {
                   onClick={() => setIsOpen(false)}
                   className="p-2 rounded-full bg-zinc-100 dark:bg-zinc-900"
                 >
-                  <X className="w-5 h-5" />
+                  <Cross2Icon className="w-5 h-5" />
                 </button>
               </div>
 

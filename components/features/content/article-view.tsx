@@ -10,7 +10,13 @@ import { ContentViewer } from "./content-viewer";
 import { useNavigation } from "@/hooks/use-navigation";
 import { useFavorites } from "@/hooks/use-favorites";
 import { motion, AnimatePresence } from "framer-motion";
-import { PanelRightClose, PanelRightOpen, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  StarIcon,
+  StarFilledIcon,
+  ViewVerticalIcon,
+} from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 
@@ -123,7 +129,11 @@ export function ArticleView({
               )}
               title={isPinned ? "Quitar de favoritos" : "Guardar en favoritos de estudio"}
             >
-              <Star className={cn("w-3.5 h-3.5 transition-transform duration-200", isPinned && "fill-amber-500 text-amber-500 scale-110")} />
+              {isPinned ? (
+                <StarFilledIcon className="w-3.5 h-3.5 text-amber-500 scale-110 transition-transform duration-200" />
+              ) : (
+                <StarIcon className="w-3.5 h-3.5 transition-transform duration-200" />
+              )}
               <span>{isPinned ? "En Favoritos" : "Guardar"}</span>
             </button>
           </div>
@@ -179,7 +189,7 @@ export function ArticleView({
                   : "border-zinc-300 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:text-black dark:hover:text-white"
               )}
             >
-              <ChevronLeft className="w-4 h-4" />
+              <CaretLeftIcon className="w-4 h-4" />
               <span>Anterior</span>
             </button>
 
@@ -217,7 +227,7 @@ export function ArticleView({
               )}
             >
               <span>Siguiente</span>
-              <ChevronRight className="w-4 h-4" />
+              <CaretRightIcon className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -229,10 +239,7 @@ export function ArticleView({
         className="fixed bottom-6 right-6 z-50 p-2.5 glass-panel rounded-full hover:scale-110 transition-all hidden md:flex"
         aria-label="Toggle table of contents"
       >
-        {isRightSidebarOpen 
-          ? <PanelRightClose className="w-4 h-4 text-zinc-600 dark:text-zinc-400" /> 
-          : <PanelRightOpen className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
-        }
+        <ViewVerticalIcon className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
       </button>
 
       <MobileTOC />

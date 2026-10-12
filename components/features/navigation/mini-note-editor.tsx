@@ -4,19 +4,19 @@ import React, { useEffect, useState, useMemo } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
-  Bold,
-  Italic,
-  Heading3,
-  List,
-  Code,
-  Quote,
-  Copy,
-  Check,
-  StickyNote,
-  Undo,
-  Redo,
-  Terminal,
-} from "lucide-react";
+  FontBoldIcon,
+  FontItalicIcon,
+  HeadingIcon,
+  ListBulletIcon,
+  CodeIcon,
+  QuoteIcon,
+  CopyIcon,
+  CheckIcon,
+  ReaderIcon,
+  ResetIcon,
+  UpdateIcon,
+  Component1Icon,
+} from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 
 interface MiniNoteEditorProps {
@@ -228,7 +228,7 @@ export function MiniNoteEditor({
             )}
             title="Negrita (Ctrl+B)"
           >
-            <Bold className="w-3.5 h-3.5" />
+            <FontBoldIcon className="w-3.5 h-3.5" />
           </button>
 
           {/* Italic */}
@@ -244,7 +244,7 @@ export function MiniNoteEditor({
             )}
             title="Cursiva (Ctrl+I)"
           >
-            <Italic className="w-3.5 h-3.5" />
+            <FontItalicIcon className="w-3.5 h-3.5" />
           </button>
 
           {/* Heading 3 */}
@@ -260,7 +260,7 @@ export function MiniNoteEditor({
             )}
             title="Encabezado H3"
           >
-            <Heading3 className="w-3.5 h-3.5" />
+            <HeadingIcon className="w-3.5 h-3.5" />
           </button>
 
           <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-1" />
@@ -278,7 +278,7 @@ export function MiniNoteEditor({
             )}
             title="Lista con viñetas"
           >
-            <List className="w-3.5 h-3.5" />
+            <ListBulletIcon className="w-3.5 h-3.5" />
           </button>
 
           {/* Inline Code */}
@@ -294,7 +294,7 @@ export function MiniNoteEditor({
             )}
             title="Código en línea"
           >
-            <Code className="w-3.5 h-3.5" />
+            <CodeIcon className="w-3.5 h-3.5" />
           </button>
 
           {/* Code Block */}
@@ -310,7 +310,7 @@ export function MiniNoteEditor({
             )}
             title="Bloque de código"
           >
-            <Terminal className="w-3.5 h-3.5" />
+            <Component1Icon className="w-3.5 h-3.5" />
           </button>
 
           {/* Blockquote */}
@@ -326,7 +326,7 @@ export function MiniNoteEditor({
             )}
             title="Bloque de cita"
           >
-            <Quote className="w-3.5 h-3.5" />
+            <QuoteIcon className="w-3.5 h-3.5" />
           </button>
 
           <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-1" />
@@ -340,7 +340,7 @@ export function MiniNoteEditor({
             className="p-1.5 rounded-lg text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
             title="Deshacer"
           >
-            <Undo className="w-3.5 h-3.5" />
+            <ResetIcon className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
@@ -350,7 +350,7 @@ export function MiniNoteEditor({
             className="p-1.5 rounded-lg text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 cursor-pointer"
             title="Rehacer"
           >
-            <Redo className="w-3.5 h-3.5" />
+            <UpdateIcon className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -370,12 +370,12 @@ export function MiniNoteEditor({
         >
           {isCopied ? (
             <>
-              <Check className="w-3 h-3 text-emerald-500" />
+              <CheckIcon className="w-3 h-3 text-emerald-500" />
               <span>Copiado</span>
             </>
           ) : (
             <>
-              <Copy className="w-3 h-3" />
+              <CopyIcon className="w-3 h-3" />
               <span>Copiar</span>
             </>
           )}
@@ -388,7 +388,7 @@ export function MiniNoteEditor({
       {/* Status Bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-white/50 dark:bg-zinc-900/50 border-t border-zinc-200/60 dark:border-zinc-800/80 text-[10px] font-mono text-zinc-400 dark:text-zinc-500 shrink-0">
         <div className="flex items-center gap-1.5">
-          <StickyNote className="w-3 h-3 text-amber-500 dark:text-amber-400" />
+          <ReaderIcon className="w-3 h-3 text-amber-500 dark:text-amber-400" />
           <span>Mini Editor Tiptap Enriquecido</span>
         </div>
         <div className="flex items-center gap-3">

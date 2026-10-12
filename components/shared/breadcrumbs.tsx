@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
-import { ChevronRight, Home } from "lucide-react";
+import { CaretRightIcon, HomeIcon } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 
 interface BreadcrumbItem {
@@ -36,7 +36,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
         href="/" 
         className="flex items-center hover:text-black dark:hover:text-white transition-colors group"
       >
-        <Home className="w-3 h-3 mr-2 opacity-50 group-hover:opacity-100 transition-opacity" />
+        <HomeIcon className="w-3 h-3 mr-2 opacity-50 group-hover:opacity-100 transition-opacity" />
         <span>Origin</span>
       </Link>
 
@@ -46,7 +46,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
 
         return (
           <React.Fragment key={`${item.slug}-${index}`}>
-            <ChevronRight className="w-2.5 h-2.5 mx-3 opacity-20" />
+            <CaretRightIcon className="w-2.5 h-2.5 mx-3 opacity-20" />
             {isCollapsed ? (
               <span className="opacity-40 cursor-default">...</span>
             ) : (

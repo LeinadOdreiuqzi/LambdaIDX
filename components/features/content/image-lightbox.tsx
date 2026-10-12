@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
+import { Cross2Icon } from "@radix-ui/react-icons";
 
 interface ImageLightboxProps {
   src: string | null;
@@ -42,7 +42,7 @@ export function ImageLightbox({ src, isOpen, onClose }: ImageLightboxProps) {
               onClose();
             }}
           >
-            <X className="w-6 h-6" />
+            <Cross2Icon className="w-6 h-6" />
           </button>
           
           <motion.img

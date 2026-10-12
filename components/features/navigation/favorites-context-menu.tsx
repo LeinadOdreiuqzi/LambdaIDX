@@ -3,15 +3,15 @@
 import React, { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  FolderPlus,
-  Pencil,
-  Trash2,
-  ExternalLink,
-  FolderInput,
-  Star,
-  StickyNote,
-  X,
-} from "lucide-react";
+  PlusIcon,
+  Pencil1Icon,
+  TrashIcon,
+  ExternalLinkIcon,
+  MoveIcon,
+  StarFilledIcon,
+  ReaderIcon,
+  Cross2Icon,
+} from "@radix-ui/react-icons";
 import { useFavorites } from "@/hooks/use-favorites";
 import { ContextMenuState, FavoriteFolder } from "@/types/favorites";
 
@@ -77,7 +77,7 @@ export function FavoritesContextMenu({
             <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 border-b border-zinc-100 dark:border-zinc-800 mb-1 flex items-center justify-between">
               <span className="truncate">{state.targetFolder.name}</span>
               <button onClick={onClose} className="p-0.5 hover:text-zinc-600 dark:hover:text-zinc-200">
-                <X className="w-3 h-3" />
+                <Cross2Icon className="w-3 h-3" />
               </button>
             </div>
 
@@ -88,7 +88,7 @@ export function FavoritesContextMenu({
               }}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
             >
-              <FolderPlus className="w-3.5 h-3.5" />
+              <PlusIcon className="w-3.5 h-3.5" />
               <span>Nueva carpeta</span>
             </button>
 
@@ -99,7 +99,7 @@ export function FavoritesContextMenu({
               }}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
-              <Pencil className="w-3.5 h-3.5 text-zinc-500" />
+              <Pencil1Icon className="w-3.5 h-3.5 text-zinc-500" />
               <span>Editar carpeta</span>
             </button>
 
@@ -114,7 +114,7 @@ export function FavoritesContextMenu({
               }}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition-colors"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <TrashIcon className="w-3.5 h-3.5" />
               <span>Eliminar carpeta</span>
             </button>
           </>
@@ -136,7 +136,7 @@ export function FavoritesContextMenu({
               }}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
-              <StickyNote className="w-3.5 h-3.5 text-amber-500" />
+              <ReaderIcon className="w-3.5 h-3.5 text-amber-500" />
               <span>Editar nota de estudio</span>
             </button>
 
@@ -147,7 +147,7 @@ export function FavoritesContextMenu({
               onClick={onClose}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
-              <ExternalLink className="w-3.5 h-3.5 text-zinc-500" />
+              <ExternalLinkIcon className="w-3.5 h-3.5 text-zinc-500" />
               <span>Abrir en nueva pestaña</span>
             </a>
 
@@ -156,7 +156,7 @@ export function FavoritesContextMenu({
               <div className="relative group">
                 <div className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
                   <div className="flex items-center gap-2">
-                    <FolderInput className="w-3.5 h-3.5 text-indigo-500" />
+                    <MoveIcon className="w-3.5 h-3.5 text-indigo-500" />
                     <span>Mover a...</span>
                   </div>
                 </div>
@@ -198,7 +198,7 @@ export function FavoritesContextMenu({
               }}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition-colors"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <TrashIcon className="w-3.5 h-3.5" />
               <span>Quitar de favoritos</span>
             </button>
           </>
@@ -214,7 +214,7 @@ export function FavoritesContextMenu({
               }}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
             >
-              <FolderPlus className="w-3.5 h-3.5 text-indigo-500" />
+              <PlusIcon className="w-3.5 h-3.5 text-indigo-500" />
               <span>Crear nueva carpeta</span>
             </button>
 
@@ -227,7 +227,7 @@ export function FavoritesContextMenu({
               }}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
             >
-              <Star className="w-3.5 h-3.5 text-amber-500" />
+              <StarFilledIcon className="w-3.5 h-3.5 text-amber-500" />
               <span>Fijar página actual</span>
             </button>
           </>

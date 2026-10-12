@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, FileText, Plus, Settings, Trash2 } from "lucide-react";
+import { CaretRightIcon, FileTextIcon, PlusIcon, GearIcon, TrashIcon } from "@radix-ui/react-icons";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { buildPublicPageHref } from "@/lib/page-paths";
@@ -151,14 +151,14 @@ function NavTreeItemComponent({
       >
         <span className="flex items-center justify-center w-5 h-5 mr-1 shrink-0">
           {hasChildren ? (
-            <ChevronRight 
+            <CaretRightIcon 
               className={cn(
                 "w-3.5 h-3.5 transition-transform duration-200",
                 isOpen && "rotate-90"
               )} 
             />
           ) : (
-            <FileText className="w-3.5 h-3.5 opacity-40" />
+            <FileTextIcon className="w-3.5 h-3.5 opacity-40" />
           )}
         </span>
 
@@ -187,21 +187,21 @@ function NavTreeItemComponent({
               className="p-1 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-md text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
               title="Add child page"
             >
-              <Plus className="w-3 h-3" />
+              <PlusIcon className="w-3 h-3" />
             </button>
             <button 
               onClick={(e) => { e.stopPropagation(); onEditPage?.(item.id, item.title); }}
               className="p-1 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-md text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
               title="Page Settings"
             >
-              <Settings className="w-3 h-3" />
+              <GearIcon className="w-3 h-3" />
             </button>
             <button 
               onClick={(e) => { e.stopPropagation(); onDeletePage?.(item.id); }}
               className="p-1 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-md text-zinc-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
               title="Delete page"
             >
-              <Trash2 className="w-3 h-3" />
+              <TrashIcon className="w-3 h-3" />
             </button>
           </div>
         ) : (

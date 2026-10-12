@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, usePathname } from "next/navigation";
-import { X, Loader2 } from "lucide-react";
+import { Cross2Icon, ReloadIcon } from "@radix-ui/react-icons";
 import { toast } from "sonner";
 
 interface PageActionDialogsState {
@@ -197,7 +197,7 @@ export const PageActionDialogs = React.forwardRef<PageActionDialogHandle, PageAc
                 onClick={handleClose}
                 className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-md transition-colors"
               >
-                <X className="w-4 h-4" />
+                <Cross2Icon className="w-4 h-4" />
               </button>
             </div>
 
@@ -272,7 +272,7 @@ export const PageActionDialogs = React.forwardRef<PageActionDialogHandle, PageAc
                     : "bg-blue-600 hover:bg-blue-700"
                 }`}
               >
-                {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isLoading && <ReloadIcon className="w-4 h-4 animate-spin" />}
                 {state.type === "add" && "Create Page"}
                 {state.type === "edit" && "Update Page"}
                 {state.type === "delete" && "Delete Page"}

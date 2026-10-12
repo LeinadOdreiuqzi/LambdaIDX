@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Link as LinkIcon, Hash, ExternalLink } from "lucide-react";
+import { Link2Icon, SymbolIcon, ExternalLinkIcon } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 import { buildPublicPageHref } from "@/lib/page-paths";
 
@@ -77,7 +77,7 @@ export function RelationalPanel({
           {sortedRelatedPages.length > 0 && (
             <>
               <h4 className="text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-400 mb-4 flex items-center gap-1.5">
-                <LinkIcon className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
+                <Link2Icon className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
                 Topic Relationships
               </h4>
               
@@ -111,7 +111,7 @@ export function RelationalPanel({
           {tags.length > 0 && (
             <div className={cn(sortedRelatedPages.length > 0 && "mt-6 pt-6 border-t border-zinc-100 dark:border-zinc-900")}>
               <h4 className="text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-400 mb-3 flex items-center gap-1.5">
-                <Hash className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
+                <SymbolIcon className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
                 Tags
               </h4>
               <div className="flex flex-wrap gap-1.5">
@@ -133,7 +133,7 @@ export function RelationalPanel({
       {resources.length > 0 && (
         <div className="px-5">
           <h4 className="text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-400 mb-4 flex items-center gap-1.5">
-            <ExternalLink className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
+            <ExternalLinkIcon className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
             Resources
           </h4>
           <ul className="space-y-3">

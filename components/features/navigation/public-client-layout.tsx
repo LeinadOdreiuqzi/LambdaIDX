@@ -9,7 +9,7 @@ import { CommandPalette } from "@/components/shared/command-palette";
 import { IndustrialOverlay } from "@/components/shared/industrial-overlay";
 import { NavPage } from "@/types";
 import { motion, AnimatePresence } from "framer-motion";
-import { PanelLeftOpen } from "lucide-react";
+import { ViewVerticalIcon } from "@radix-ui/react-icons";
 
 import { FavoritesProvider, useFavorites } from "@/hooks/use-favorites";
 import { FavoritesContextMenu } from "@/components/features/navigation/favorites-context-menu";
@@ -159,7 +159,7 @@ function InnerPublicLayout({ children, tree }: PublicClientLayoutProps) {
               onClick={toggleSidebar}
               className="p-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg shadow-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
             >
-              <PanelLeftOpen className="w-5 h-5 text-zinc-500" />
+              <ViewVerticalIcon className="w-5 h-5 text-zinc-500" />
             </button>
           </motion.div>
         )}

@@ -5,22 +5,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Book,
-  Brain,
-  Atom,
-  Code,
-  GraduationCap,
-  Folder,
-  Sparkles,
-  Bookmark,
-  Plus,
-  Star,
-  Search,
-  ChevronRight,
-  FileText,
-  X,
-  StickyNote,
-} from "lucide-react";
+  ReaderIcon,
+  TokensIcon,
+  SymbolIcon,
+  CodeIcon,
+  BackpackIcon,
+  ArchiveIcon,
+  MagicWandIcon,
+  BookmarkIcon,
+  PlusIcon,
+  StarFilledIcon,
+  StarIcon,
+  MagnifyingGlassIcon,
+  CaretRightIcon,
+  FileTextIcon,
+  Cross2Icon,
+} from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/hooks/use-favorites";
 import { FavoriteFolder, FavoriteItem, PresetColor, PresetIcon } from "@/types/favorites";
@@ -79,22 +79,22 @@ const COLOR_MAP: Record<PresetColor, { bg: string; text: string; ring: string; b
 export function getFolderIconComponent(iconName?: string) {
   switch (iconName) {
     case "book":
-      return Book;
+      return ReaderIcon;
     case "brain":
-      return Brain;
+      return TokensIcon;
     case "atom":
-      return Atom;
+      return SymbolIcon;
     case "code":
-      return Code;
+      return CodeIcon;
     case "graduation-cap":
-      return GraduationCap;
+      return BackpackIcon;
     case "sparkles":
-      return Sparkles;
+      return MagicWandIcon;
     case "bookmark":
-      return Bookmark;
+      return BookmarkIcon;
     case "folder":
     default:
-      return Folder;
+      return ArchiveIcon;
   }
 }
 
@@ -186,7 +186,7 @@ export function NavFavoritesRail({
             )}
             title="Todos los Favoritos"
           >
-            <Sparkles className="w-5 h-5" />
+            <MagicWandIcon className="w-5 h-5" />
           </button>
         </div>
 
@@ -251,7 +251,7 @@ export function NavFavoritesRail({
               className="w-12 h-12 rounded-2xl bg-white dark:bg-zinc-900 border border-dashed border-zinc-300 dark:border-zinc-700 text-zinc-400 hover:text-indigo-500 hover:border-indigo-500 hover:rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer"
               title="Nueva carpeta de estudio"
             >
-              <Plus className="w-5 h-5" />
+              <PlusIcon className="w-5 h-5" />
             </button>
           </div>
         </div>
@@ -272,7 +272,11 @@ export function NavFavoritesRail({
             )}
             title={isCurrentPinned ? "Página actual fijada en favoritos" : "Fijar página actual"}
           >
-            <Star className={cn("w-5 h-5", isCurrentPinned && "fill-amber-500")} />
+            {isCurrentPinned ? (
+              <StarFilledIcon className="w-5 h-5 text-amber-500" />
+            ) : (
+              <StarIcon className="w-5 h-5" />
+            )}
           </button>
         </div>
       </aside>
@@ -302,7 +306,7 @@ export function NavFavoritesRail({
                 ) : (
                   <>
                     <div className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-500 border border-indigo-500/30">
-                      <Sparkles className="w-4 h-4" />
+                      <MagicWandIcon className="w-4 h-4" />
                     </div>
                     <h3 className="text-sm font-bold text-zinc-900 dark:text-white truncate">
                       Todos los Favoritos
@@ -315,14 +319,14 @@ export function NavFavoritesRail({
                 onClick={() => setIsDrawerOpen(false)}
                 className="p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <Cross2Icon className="w-4 h-4" />
               </button>
             </div>
 
             {/* Filter Search */}
             <div className="p-3 border-b border-zinc-100 dark:border-zinc-900">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                <MagnifyingGlassIcon className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
                 <input
                   type="text"
                   placeholder="Buscar en favoritos..."
@@ -337,7 +341,7 @@ export function NavFavoritesRail({
             <div className="flex-1 overflow-y-auto p-3 space-y-1 custom-scrollbar">
               {filteredItems.length === 0 ? (
                 <div className="py-12 px-4 text-center">
-                  <FileText className="w-8 h-8 mx-auto text-zinc-300 dark:text-zinc-700 mb-2" />
+                  <FileTextIcon className="w-8 h-8 mx-auto text-zinc-300 dark:text-zinc-700 mb-2" />
                   <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">Sin favoritos aún</p>
                   <p className="text-[11px] text-zinc-400 dark:text-zinc-500 mt-1">
                     Guarda páginas de estudio con la estrella en la cabecera del artículo.
@@ -369,14 +373,14 @@ export function NavFavoritesRail({
                           <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 line-clamp-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                             {item.title}
                           </span>
-                          <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          <CaretRightIcon className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </div>
                         <p className="text-[10px] font-mono text-zinc-400 mt-0.5 truncate">{item.path}</p>
 
                         {/* Research Note preview */}
                         {item.note && (
                           <div className="mt-2 flex items-center gap-1.5 text-[11px] bg-amber-500/10 text-amber-700 dark:text-amber-300 p-1.5 rounded-md border border-amber-500/20">
-                            <StickyNote className="w-3 h-3 text-amber-500 shrink-0" />
+                            <ReaderIcon className="w-3 h-3 text-amber-500 shrink-0" />
                             <span className="truncate italic">{item.note}</span>
                           </div>
                         )}
