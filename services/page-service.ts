@@ -1,9 +1,10 @@
 import prisma from "@/lib/prisma";
-import { Prisma, RelationType, ResourceType } from "@prisma/client";
+import { Prisma, PageStatus, RelationType, ResourceType } from "@prisma/client";
 import { buildPublicPageHref } from "@/lib/page-paths";
 import { NavPage, PageContent, BreadcrumbItem } from "@/types";
 export type { PageContent, BreadcrumbItem };
 import { CacheService, RELATIONS_TTL } from "./cache-service";
+import { ImportTreeNodeInput } from "@/lib/validation";
 import { getMockPage, getMockBreadcrumbs, getMockHierarchy } from "./mocks/mock-pages";
 
 import crypto from "crypto";
@@ -646,6 +647,171 @@ export class PageService {
       console.error("Failed to create page:", error);
       return null;
     }
+  }
+
+  /**
+   * Atomically bulk-imports a hierarchical tree of pages into PostgreSQL.
+   * Generates fresh IDs and ID-based materialized paths while resolving slug collisions.
+   */
+  static async importTree(
+    nodes: ImportTreeNodeInput[],
+    targetParentId?: string | null
+  ): Promise<{ importedCount: number; rootIds: string[] }> {
+    if (!process.env.DATABASE_URL) {
+      throw new Error("Database not configured");
+    }
+
+    const MAX_IMPORT_NODES = 2500;
+    const MAX_IMPORT_DEPTH = 15;
+
+    let baseParentId: string | null = null;
+    let baseParentPath = "";
+    let baseDepth = 0;
+
+    if (targetParentId) {
+      const parent = await prisma.page.findUnique({
+        where: { id: targetParentId },
+        select: { id: true, path: true, depth: true },
+      });
+      if (!parent) {
+        throw new Error("Target parent page not found");
+      }
+      baseParentId = parent.id;
+      baseParentPath = parent.path;
+      baseDepth = parent.depth + 1;
+    }
+
+    const [existingPages, siblingMax] = await Promise.all([
+      prisma.page.findMany({ select: { slug: true } }),
+      prisma.page.aggregate({
+        where: { parentId: baseParentId },
+        _max: { sortOrder: true },
+      }),
+    ]);
+
+    const usedSlugs = new Set(existingPages.map((p) => p.slug));
+    const usedIds = new Set<string>();
+    const nextRootSortOrder = (siblingMax._max.sortOrder ?? -1) + 1;
+
+    const toCleanSlug = (rawSlug: string | undefined, fallbackTitle: string): string => {
+      const source = (rawSlug && rawSlug.trim()) || fallbackTitle;
+      const normalized = source
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9\s-]/g, "")
+        .trim()
+        .replace(/[\s-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 180);
+      return normalized || "untitled";
+    };
+
+    const allocateUniqueSlug = (base: string): string => {
+      let candidate = base;
+      let counter = 1;
+      while (usedSlugs.has(candidate)) {
+        candidate = `${base}-${counter}`;
+        counter++;
+      }
+      usedSlugs.add(candidate);
+      return candidate;
+    };
+
+    const allocateUniqueId = (): string => {
+      let id = generateSubtleId();
+      while (usedIds.has(id)) {
+        id = generateSubtleId();
+      }
+      usedIds.add(id);
+      return id;
+    };
+
+    const emptyDoc = toInputJsonValue({ type: "doc", content: [] });
+    const recordsByLevel: Prisma.PageCreateManyInput[][] = [];
+    const rootIds: string[] = [];
+    let totalCount = 0;
+
+    const walk = (
+      items: ImportTreeNodeInput[],
+      parentId: string | null,
+      parentPath: string,
+      depth: number,
+      levelOffset: number,
+      sortOffset: number
+    ) => {
+      if (depth > MAX_IMPORT_DEPTH) {
+        throw new Error(`Tree exceeds maximum supported depth (${MAX_IMPORT_DEPTH})`);
+      }
+
+      if (!recordsByLevel[levelOffset]) {
+        recordsByLevel[levelOffset] = [];
+      }
+
+      items.forEach((node, index) => {
+        totalCount++;
+        if (totalCount > MAX_IMPORT_NODES) {
+          throw new Error(`Tree exceeds maximum supported node count (${MAX_IMPORT_NODES})`);
+        }
+
+        const id = allocateUniqueId();
+        const path = parentPath ? `${parentPath}/${id}` : id;
+        const baseSlug = toCleanSlug(node.slug, node.title);
+        const slug = allocateUniqueSlug(baseSlug);
+        const status: PageStatus = node.status ?? "DRAFT";
+        const sortOrder =
+          levelOffset === 0
+            ? sortOffset + index
+            : typeof node.sortOrder === "number"
+              ? node.sortOrder
+              : index;
+
+        if (levelOffset === 0) {
+          rootIds.push(id);
+        }
+
+        recordsByLevel[levelOffset].push({
+          id,
+          title: node.title.trim(),
+          slug,
+          parentId,
+          path,
+          depth,
+          sortOrder,
+          contentJson: emptyDoc,
+          searchVector: "",
+          metaTitle: node.title.trim().slice(0, 60),
+          status,
+        });
+
+        if (node.children && node.children.length > 0) {
+          walk(node.children, id, path, depth + 1, levelOffset + 1, 0);
+        }
+      });
+    };
+
+    walk(nodes, baseParentId, baseParentPath, baseDepth, 0, nextRootSortOrder);
+
+    // Insert level-by-level inside a single transaction so parent rows always exist before child FKs
+    await prisma.$transaction(async (tx) => {
+      const CHUNK_SIZE = 500;
+      for (const levelRecords of recordsByLevel) {
+        if (!levelRecords || levelRecords.length === 0) continue;
+        for (let i = 0; i < levelRecords.length; i += CHUNK_SIZE) {
+          await tx.page.createMany({
+            data: levelRecords.slice(i, i + CHUNK_SIZE),
+          });
+        }
+      }
+    });
+
+    await Promise.all([
+      CacheService.del("hierarchy:tree:full"),
+      CacheService.del(CacheService.keys.hierarchy()),
+      CacheService.delPattern("hierarchy:tree:branch:*"),
+    ]);
+
+    return { importedCount: totalCount, rootIds };
   }
 
   /**

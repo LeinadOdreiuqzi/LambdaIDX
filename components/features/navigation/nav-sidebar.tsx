@@ -15,6 +15,7 @@ import {
   CaretDownIcon,
   PlusIcon,
   BookmarkIcon,
+  UploadIcon,
 } from "@radix-ui/react-icons";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ import { useFavorites } from "@/hooks/use-favorites";
 import { NavTree } from "./nav-tree";
 import { NavFavoritesSection } from "./nav-favorites-section";
 import { PageActionDialogs, type PageActionDialogHandle } from "./page-action-dialogs";
+import { ImportTreeDialog, type ImportTreeDialogHandle } from "./import-tree-dialog";
 import { NavPage } from "@/types";
 import { FavoriteFolder, FavoriteItem } from "@/types/favorites";
 import { Logo } from "@/components/shared/logo";
@@ -76,6 +78,7 @@ export function NavSidebar({
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("tree");
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false);
   const dialogRef = useRef<PageActionDialogHandle>(null);
+  const importDialogRef = useRef<ImportTreeDialogHandle>(null);
   const [, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
@@ -236,13 +239,22 @@ export function NavSidebar({
               <div className="flex items-center justify-between mb-2 px-2">
                 <h3 className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Knowledge Tree</h3>
                 {isAdmin && (
-                  <button 
-                    onClick={() => dialogRef.current?.openAddDialog("")}
-                    className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-md text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
-                    title="Create new root science"
-                  >
-                    <PlusIcon className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      onClick={() => importDialogRef.current?.openImportDialog("")}
+                      className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-md text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
+                      title="Import JSON tree"
+                    >
+                      <UploadIcon className="w-3.5 h-3.5" />
+                    </button>
+                    <button 
+                      onClick={() => dialogRef.current?.openAddDialog("")}
+                      className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-md text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
+                      title="Create new root science"
+                    >
+                      <PlusIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
               <NavTree 
@@ -381,6 +393,17 @@ export function NavSidebar({
           setRefreshTrigger(prev => prev + 1);
         }}
       />
+
+      {isAdmin && (
+        <ImportTreeDialog
+          ref={importDialogRef}
+          tree={tree}
+          onImported={() => {
+            router.refresh();
+            setRefreshTrigger(prev => prev + 1);
+          }}
+        />
+      )}
     </motion.aside>
   );
 }

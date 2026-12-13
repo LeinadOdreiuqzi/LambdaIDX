@@ -31,6 +31,38 @@ export const updatePageHierarchySchema = z.object({
   sortOrder: z.number().int("Sort order must be an integer").min(0, "Sort order must be non-negative").optional(),
 });
 
+// Bulk tree import validation schema
+export interface ImportTreeNodeInput {
+  id?: string;
+  title: string;
+  slug?: string;
+  parentId?: string | null;
+  path?: string;
+  depth?: number;
+  sortOrder?: number;
+  status?: "DRAFT" | "REVIEW" | "PUBLISHED" | "ARCHIVED";
+  children?: ImportTreeNodeInput[];
+}
+
+export const importTreeNodeSchema: z.ZodType<ImportTreeNodeInput> = z.lazy(() =>
+  z.object({
+    id: z.string().max(100).optional(),
+    title: z.string().trim().min(1, "Node title is required").max(200, "Node title must be less than 200 characters"),
+    slug: z.string().trim().max(200).optional(),
+    parentId: z.string().max(100).nullable().optional(),
+    path: z.string().max(2000).optional(),
+    depth: z.number().int().min(0).max(20).optional(),
+    sortOrder: z.number().int().min(0).optional(),
+    status: z.enum(["DRAFT", "REVIEW", "PUBLISHED", "ARCHIVED"]).optional(),
+    children: z.array(importTreeNodeSchema).optional(),
+  })
+);
+
+export const importTreeSchema = z.object({
+  parentId: z.string().min(1).max(50).nullable().optional(),
+  nodes: z.array(importTreeNodeSchema).min(1, "At least one root node is required").max(500, "Too many root nodes"),
+});
+
 // Search validation schema
 export const searchSchema = z.object({
   query: z.string().min(1).max(200, "Query must be less than 200 characters"),
