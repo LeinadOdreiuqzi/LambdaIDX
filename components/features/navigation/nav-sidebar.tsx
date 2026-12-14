@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -45,6 +45,26 @@ type SidebarTab = "tree" | "favorites";
 
 const THEME_STORAGE_KEY = "lambdaidx-theme";
 const FONT_SIZE_STORAGE_KEY = "lambdaidx-font-size";
+const PREFS_EVENT = "lambdaidx-prefs-change";
+
+function subscribePrefs(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(PREFS_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(PREFS_EVENT, callback);
+  };
+}
+
+function getStoredTheme(): ThemeMode {
+  const saved = localStorage.getItem(THEME_STORAGE_KEY);
+  return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
+}
+
+function getStoredFontSize(): FontSizeMode {
+  const saved = localStorage.getItem(FONT_SIZE_STORAGE_KEY);
+  return saved === "sm" || saved === "lg" ? saved : "md";
+}
 
 function getSystemTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -73,8 +93,8 @@ export function NavSidebar({
   const { isSidebarOpen, toggleSidebar, toggleCommandPalette } = useNavigation();
   const { items } = useFavorites();
   const router = useRouter();
-  const [theme, setTheme] = useState<ThemeMode>("dark");
-  const [fontSize, setFontSize] = useState<FontSizeMode>("md");
+  const theme = useSyncExternalStore<ThemeMode>(subscribePrefs, getStoredTheme, () => "dark");
+  const fontSize = useSyncExternalStore<FontSizeMode>(subscribePrefs, getStoredFontSize, () => "md");
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("tree");
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false);
   const dialogRef = useRef<PageActionDialogHandle>(null);
@@ -82,22 +102,9 @@ export function NavSidebar({
   const [, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-    const savedFontSize = localStorage.getItem(FONT_SIZE_STORAGE_KEY);
+    applyThemeToDocument(theme);
+    applyFontSizeToDocument(fontSize);
 
-    const initialTheme: ThemeMode =
-      savedTheme === "light" || savedTheme === "dark" || savedTheme === "system"
-        ? savedTheme
-        : "system";
-    const initialFontSize: FontSizeMode =
-      savedFontSize === "sm" || savedFontSize === "lg" ? savedFontSize : "md";
-
-    setTheme(initialTheme);
-    setFontSize(initialFontSize);
-    applyThemeToDocument(initialTheme);
-    applyFontSizeToDocument(initialFontSize);
-
-    // Listen for system theme changes when in system mode
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handleChange = () => {
       if (theme === "system") {
@@ -107,18 +114,18 @@ export function NavSidebar({
 
     mediaQuery.addEventListener("change", handleChange);
     return () => mediaQuery.removeEventListener("change", handleChange);
-  }, [theme]);
+  }, [theme, fontSize]);
 
   const handleThemeChange = (mode: ThemeMode) => {
-    setTheme(mode);
     localStorage.setItem(THEME_STORAGE_KEY, mode);
     applyThemeToDocument(mode);
+    window.dispatchEvent(new Event(PREFS_EVENT));
   };
 
   const handleFontSizeChange = (mode: FontSizeMode) => {
-    setFontSize(mode);
     localStorage.setItem(FONT_SIZE_STORAGE_KEY, mode);
     applyFontSizeToDocument(mode);
+    window.dispatchEvent(new Event(PREFS_EVENT));
   };
 
   return (
