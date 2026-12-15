@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React, { Suspense, cache } from "react";
 import { notFound } from "next/navigation";
 import { PageService, renderTipTapToHtml } from "@/services/page-service";
 import { ArticleView } from "@/components/features/content/article-view";
@@ -9,6 +9,13 @@ interface PageProps {
   params: Promise<{ slug: string[] }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
+
+export const revalidate = 300;
+
+const getCachedPage = cache(async (slugKey: string) => {
+  const segments = slugKey ? slugKey.split("/") : [];
+  return PageService.getPageByNestedSlugs(segments);
+});
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_APP_URL ||
@@ -24,7 +31,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const resolvedSearchParams = await searchParams;
   const pageParam = resolvedSearchParams.page;
   const pageNum = typeof pageParam === "string" ? parseInt(pageParam, 10) : 1;
-  const page = await PageService.getPageByNestedSlugs(slug);
+  const page = await getCachedPage(slug.join("/"));
 
   if (!page) {
     return {
@@ -79,7 +86,7 @@ export default async function KnowledgePage({ params }: PageProps) {
   const { slug } = await params;
 
   // Fetch page data
-  const page = await PageService.getPageByNestedSlugs(slug);
+  const page = await getCachedPage(slug.join("/"));
 
   if (!page) {
     notFound();
