@@ -92,7 +92,7 @@ export default function Home() {
                 </p>
               </div>
               <div className="flex flex-col gap-2.5 font-mono text-[10px] text-zinc-600 uppercase tracking-widest border-l border-zinc-800 pl-6 shrink-0">
-                <span className="text-zinc-400">// core_properties</span>
+                <span className="text-zinc-400">{"// core_properties"}</span>
                 <span>Arquitectura: Árbol Jerárquico</span>
                 <span>Curaduría: Editorial Humana</span>
                 <span>Objetivo: Orientación Científica</span>

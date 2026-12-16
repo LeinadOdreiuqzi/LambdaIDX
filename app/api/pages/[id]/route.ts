@@ -80,10 +80,36 @@ export async function PUT(
       );
     }
 
-    const body = await request.json();
+    let body: Record<string, unknown>;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "Invalid JSON body" },
+        { status: 400 }
+      );
+    }
+
+    const hasContentFields = body.contentJson !== undefined || body.excerpt !== undefined;
+    const hasMetadataFields =
+      body.title !== undefined ||
+      body.metaTitle !== undefined ||
+      body.metaDescription !== undefined ||
+      body.canonicalUrl !== undefined ||
+      body.isFeatured !== undefined;
+
+    if (!hasContentFields && !hasMetadataFields) {
+      return NextResponse.json(
+        { success: false, error: "No fields to update" },
+        { status: 400 }
+      );
+    }
+
+    let updated = null;
+    let titleChanged = false;
 
     // Update content
-    if (body.contentJson !== undefined || body.excerpt !== undefined) {
+    if (hasContentFields) {
       const validation = validateBody(updatePageContentSchema, body);
       if (!validation.success) {
         return NextResponse.json(
@@ -92,7 +118,7 @@ export async function PUT(
         );
       }
 
-      const updated = await PageService.updatePageContent(
+      updated = await PageService.updatePageContent(
         idValidation.data,
         validation.data.contentJson || { type: "doc", content: [] },
         validation.data.excerpt
@@ -104,27 +130,10 @@ export async function PUT(
           { status: 500 }
         );
       }
-
-      if (updated.status === "PUBLISHED") {
-        const breadcrumbs = await PageService.getBreadcrumbs({ path: updated.path, id: updated.id });
-        const canonicalHref = breadcrumbs.at(-1)?.href || `/index/${updated.slug}`;
-        revalidatePath(canonicalHref);
-      }
-
-      return NextResponse.json({
-        success: true,
-        data: updated,
-      });
     }
 
-    // Update metadata
-    if (
-      body.title ||
-      body.metaTitle ||
-      body.metaDescription ||
-      body.canonicalUrl !== undefined ||
-      body.isFeatured !== undefined
-    ) {
+    // Update metadata (supports combined content + metadata payloads)
+    if (hasMetadataFields) {
       const validation = validateBody(updatePageMetadataSchema, body);
       if (!validation.success) {
         return NextResponse.json(
@@ -133,7 +142,7 @@ export async function PUT(
         );
       }
 
-      const updated = await PageService.updatePageMetadata(
+      updated = await PageService.updatePageMetadata(
         idValidation.data,
         validation.data
       );
@@ -145,25 +154,24 @@ export async function PUT(
         );
       }
 
+      titleChanged = Boolean(validation.data.title);
+    }
+
+    if (updated) {
       if (updated.status === "PUBLISHED") {
         const breadcrumbs = await PageService.getBreadcrumbs({ path: updated.path, id: updated.id });
         const canonicalHref = breadcrumbs.at(-1)?.href || `/index/${updated.slug}`;
         revalidatePath(canonicalHref);
       }
-      if (validation.data.title) {
+      if (titleChanged) {
         revalidatePath("/admin", "layout");
       }
-
-      return NextResponse.json({
-        success: true,
-        data: updated,
-      });
     }
 
-    return NextResponse.json(
-      { success: false, error: "No fields to update" },
-      { status: 400 }
-    );
+    return NextResponse.json({
+      success: true,
+      data: updated,
+    });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json(

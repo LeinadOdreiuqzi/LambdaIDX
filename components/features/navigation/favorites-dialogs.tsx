@@ -37,11 +37,18 @@ interface FolderModalProps {
 
 export function FolderModal({ isOpen, onClose, folderToEdit }: FolderModalProps) {
   const { addFolder, updateFolder } = useFavorites();
-  const [name, setName] = useState("");
-  const [selectedIcon, setSelectedIcon] = useState<PresetIcon>("folder");
-  const [selectedColor, setSelectedColor] = useState<PresetColor>("indigo");
+  const [name, setName] = useState(() => folderToEdit?.name ?? "");
+  const [selectedIcon, setSelectedIcon] = useState<PresetIcon>(
+    () => (folderToEdit?.icon as PresetIcon) || "folder"
+  );
+  const [selectedColor, setSelectedColor] = useState<PresetColor>(
+    () => (folderToEdit?.color as PresetColor) || "indigo"
+  );
+  const [prevSyncKey, setPrevSyncKey] = useState(() => `${isOpen}:${folderToEdit?.id ?? "new"}`);
+  const syncKey = `${isOpen}:${folderToEdit?.id ?? "new"}`;
 
-  useEffect(() => {
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
     if (folderToEdit) {
       setName(folderToEdit.name);
       setSelectedIcon((folderToEdit.icon as PresetIcon) || "folder");
@@ -51,7 +58,7 @@ export function FolderModal({ isOpen, onClose, folderToEdit }: FolderModalProps)
       setSelectedIcon("folder");
       setSelectedColor("indigo");
     }
-  }, [folderToEdit, isOpen]);
+  }
 
   if (!isOpen) return null;
 
@@ -189,10 +196,13 @@ export function ResearchNoteModal({
 }: ResearchNoteModalProps) {
   const { updateFavorite } = useFavorites();
   const [note, setNote] = useState(initialNote);
+  const [prevSyncKey, setPrevSyncKey] = useState(() => `${isOpen}:${itemId ?? ""}:${initialNote}`);
+  const syncKey = `${isOpen}:${itemId ?? ""}:${initialNote}`;
 
-  useEffect(() => {
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
     setNote(initialNote);
-  }, [initialNote, isOpen]);
+  }
 
   if (!isOpen || !itemId) return null;
 

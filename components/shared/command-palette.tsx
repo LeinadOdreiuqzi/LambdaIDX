@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -19,6 +19,8 @@ import { buildPublicPageHref } from "@/lib/page-paths";
 
 interface CommandPaletteProps {
   tree: NavPage[];
+  isAdmin?: boolean;
+  linkPrefix?: string;
 }
 
 interface SearchPaletteItem {
@@ -29,56 +31,73 @@ interface SearchPaletteItem {
   source?: "database" | "meilisearch" | "tree";
 }
 
-export function CommandPalette({ tree }: CommandPaletteProps) {
+function subscribeDocumentTheme(callback: () => void) {
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  return () => observer.disconnect();
+}
+
+function getDocumentThemeSnapshot(): "light" | "dark" {
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+}
+
+export function CommandPalette({
+  tree,
+  isAdmin = false,
+  linkPrefix = "/admin/editor",
+}: CommandPaletteProps) {
   const router = useRouter();
   const { isCommandPaletteOpen, setIsCommandPaletteOpen, toggleCommandPalette } = useNavigation();
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const theme = useSyncExternalStore<"light" | "dark">(
+    subscribeDocumentTheme,
+    getDocumentThemeSnapshot,
+    () => "dark"
+  );
   const [searchResults, setSearchResults] = useState<SearchPaletteItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const focusTrapRef = useFocusTrap<HTMLDivElement>(isCommandPaletteOpen);
 
-  // Flatten the tree for default quick links and fallback
+  // Flatten the tree in O(N) for default quick links and fallback
   const flatPages = useMemo(() => {
-    const flatten = (
-      items: NavPage[],
-      slugTrail: string[] = []
-    ): Array<Omit<NavPage, "children"> & { href: string }> => {
-      return items.reduce((acc, item) => {
+    const result: Array<Omit<NavPage, "children"> & { href: string }> = [];
+    const walk = (items: NavPage[], slugTrail: string[] = []) => {
+      for (const item of items) {
         const { children, ...rest } = item;
         const nextSlugTrail = [...slugTrail, item.slug];
-
-        return [
-          ...acc,
-          {
-            ...rest,
-            href: buildPublicPageHref(nextSlugTrail),
-          },
-          ...flatten(children, nextSlugTrail),
-        ];
-      }, [] as Array<Omit<NavPage, "children"> & { href: string }>);
+        result.push({
+          ...rest,
+          href: isAdmin ? `${linkPrefix}/${item.id}` : buildPublicPageHref(nextSlugTrail),
+        });
+        if (children && children.length > 0) {
+          walk(children, nextSlugTrail);
+        }
+      }
     };
-    return flatten(tree);
-  }, [tree]);
+    walk(tree);
+    return result;
+  }, [tree, isAdmin, linkPrefix]);
 
-  // Debounced API search query against /api/search (PostgreSQL FTS + Meilisearch)
+  // Debounced API search query against /api/search (PostgreSQL FTS + Meilisearch) with AbortController
   useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
-      setSearchResults([]);
-      setIsSearching(false);
       return;
     }
 
-    let isMounted = true;
-    setIsSearching(true);
-
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
+      setIsSearching(true);
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}&limit=8`);
-        if (res.ok && isMounted) {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}&limit=8`, {
+          signal: controller.signal,
+        });
+        if (res.ok && !controller.signal.aborted) {
           const data: {
             hits: Array<{ id: string; title: string; slug: string; path: string; excerpt?: string | null }>;
             source?: "meilisearch" | "database";
@@ -86,9 +105,11 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
 
           if (data && Array.isArray(data.hits)) {
             const hits: SearchPaletteItem[] = data.hits.map((hit) => {
-              const fullHref = hit.path?.startsWith("/index/")
-                ? hit.path
-                : `/index/${hit.slug}`;
+              const fullHref = isAdmin
+                ? `${linkPrefix}/${hit.id}`
+                : hit.path?.startsWith("/index/")
+                  ? hit.path
+                  : `/index/${hit.slug}`;
 
               return {
                 id: hit.id,
@@ -105,11 +126,12 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
           }
         }
       } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
         console.warn("API search failed, falling back to in-memory tree filter:", err);
       }
 
       // Graceful local fallback to tree nodes if API fails
-      if (isMounted) {
+      if (!controller.signal.aborted) {
         const localMatches: SearchPaletteItem[] = flatPages
           .filter((page) => page.title.toLowerCase().includes(trimmed.toLowerCase()))
           .slice(0, 8)
@@ -126,10 +148,10 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
     }, 200);
 
     return () => {
-      isMounted = false;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [query, flatPages]);
+  }, [query, flatPages, isAdmin, linkPrefix]);
 
   // Displayed items: quick nodes when query is empty, otherwise full-text search results
   const displayedItems: SearchPaletteItem[] = useMemo(() => {
@@ -145,10 +167,8 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
     return searchResults;
   }, [query, flatPages, searchResults]);
 
-  // Reset selected index when results change
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [displayedItems]);
+  const effectiveSelectedIndex =
+    displayedItems.length > 0 ? Math.min(selectedIndex, displayedItems.length - 1) : 0;
 
   // Handle keyboard shortcuts
   useEffect(() => {
@@ -158,6 +178,8 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
         toggleCommandPalette();
       }
       if (e.key === "Escape") {
+        setQuery("");
+        setSelectedIndex(0);
         setIsCommandPaletteOpen(false);
       }
     };
@@ -168,31 +190,25 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
   // Focus input on open
   useEffect(() => {
     if (isCommandPaletteOpen) {
-      setTimeout(() => inputRef.current?.focus(), 10);
+      const focusTimer = setTimeout(() => inputRef.current?.focus(), 10);
       document.body.style.overflow = "hidden";
+      return () => clearTimeout(focusTimer);
     } else {
-      setQuery("");
       document.body.style.overflow = "auto";
     }
   }, [isCommandPaletteOpen]);
 
-  useEffect(() => {
-    const html = document.documentElement;
-    const syncTheme = () => {
-      const nextTheme = html.dataset.theme === "light" ? "light" : "dark";
-      setTheme(nextTheme);
-    };
-
-    syncTheme();
-    const observer = new MutationObserver(syncTheme);
-    observer.observe(html, { attributes: true, attributeFilter: ["data-theme"] });
-
-    return () => observer.disconnect();
-  }, []);
+  const handleClose = () => {
+    setQuery("");
+    setSelectedIndex(0);
+    setSearchResults([]);
+    setIsSearching(false);
+    setIsCommandPaletteOpen(false);
+  };
 
   const handleSelect = (item: SearchPaletteItem) => {
     router.push(item.href);
-    setIsCommandPaletteOpen(false);
+    handleClose();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -205,8 +221,8 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
       if (displayedItems.length === 0) return;
       setSelectedIndex((prev) => (prev - 1 + displayedItems.length) % displayedItems.length);
     } else if (e.key === "Enter") {
-      if (displayedItems[selectedIndex]) {
-        handleSelect(displayedItems[selectedIndex]);
+      if (displayedItems[effectiveSelectedIndex]) {
+        handleSelect(displayedItems[effectiveSelectedIndex]);
       }
     }
   };
@@ -219,7 +235,7 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setIsCommandPaletteOpen(false)}
+            onClick={handleClose}
             className={cn(
               "fixed inset-0 backdrop-blur-sm",
               theme === "light" ? "bg-slate-950/20" : "bg-black/60"
@@ -249,7 +265,15 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
               <input
                 ref={inputRef}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setQuery(val);
+                  setSelectedIndex(0);
+                  if (!val.trim()) {
+                    setSearchResults([]);
+                    setIsSearching(false);
+                  }
+                }}
                 onKeyDown={onKeyDown}
                 placeholder="Buscar por título, contenido o conceptos..."
                 className={cn(
@@ -302,7 +326,7 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
                       onMouseEnter={() => setSelectedIndex(index)}
                       className={cn(
                         "flex items-start gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all",
-                        index === selectedIndex
+                        index === effectiveSelectedIndex
                           ? theme === "light"
                             ? "bg-slate-200 text-slate-800"
                             : "bg-zinc-900 text-white"
@@ -314,7 +338,7 @@ export function CommandPalette({ tree }: CommandPaletteProps) {
                       <FileTextIcon
                         className={cn(
                           "w-4 h-4 shrink-0 mt-0.5",
-                          index === selectedIndex
+                          index === effectiveSelectedIndex
                             ? theme === "light"
                               ? "text-slate-800"
                               : "text-white"

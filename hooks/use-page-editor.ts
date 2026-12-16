@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { toast } from "sonner";
 
 export interface PageEditorRelation {
@@ -20,6 +20,8 @@ export interface PageEditorState {
   id: string | null;
   title: string;
   slug: string;
+  metaTitle: string;
+  metaDescription: string;
   contentJson: Record<string, unknown> | null;
   excerpt: string;
   status: string;
@@ -40,6 +42,8 @@ export function usePageEditor(options?: UsePageEditorOptions) {
     id: null,
     title: "",
     slug: "",
+    metaTitle: "",
+    metaDescription: "",
     contentJson: null,
     excerpt: "",
     status: "DRAFT",
@@ -49,6 +53,15 @@ export function usePageEditor(options?: UsePageEditorOptions) {
     tags: [],
     resources: [],
   });
+
+  const optionsRef = useRef(options);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   /**
    * Fetch relations, tags, and resources
@@ -92,6 +105,8 @@ export function usePageEditor(options?: UsePageEditorOptions) {
         id: data.id,
         title: data.title,
         slug: data.slug,
+        metaTitle: data.metaTitle || data.title || "",
+        metaDescription: data.metaDescription || data.excerpt || "",
         contentJson: data.contentJson,
         excerpt: data.excerpt || "",
         status: data.status,
@@ -139,6 +154,8 @@ export function usePageEditor(options?: UsePageEditorOptions) {
           id: page.id,
           title: page.title,
           slug: page.slug,
+          metaTitle: page.metaTitle || page.title || "",
+          metaDescription: page.metaDescription || page.excerpt || "",
           contentJson: page.contentJson,
           excerpt: page.excerpt || "",
           status: page.status,
@@ -150,7 +167,7 @@ export function usePageEditor(options?: UsePageEditorOptions) {
         }));
 
         toast.success("Page created successfully");
-        options?.onSaveSuccess?.(state);
+        optionsRef.current?.onSaveSuccess?.(stateRef.current);
 
         return page;
       } catch (error) {
@@ -159,7 +176,7 @@ export function usePageEditor(options?: UsePageEditorOptions) {
         throw error;
       }
     },
-    [state, options]
+    []
   );
 
   /**
@@ -167,7 +184,8 @@ export function usePageEditor(options?: UsePageEditorOptions) {
    */
   const savePage = useCallback(
     async (contentJson: Record<string, unknown>, excerpt?: string) => {
-      if (!state.id) {
+      const current = stateRef.current;
+      if (!current.id) {
         toast.error("No page loaded");
         return;
       }
@@ -175,12 +193,12 @@ export function usePageEditor(options?: UsePageEditorOptions) {
       setState(prev => ({ ...prev, isSaving: true }));
 
       try {
-        const response = await fetch(`/api/pages/${state.id}`, {
+        const response = await fetch(`/api/pages/${current.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contentJson,
-            excerpt: excerpt || state.excerpt,
+            excerpt: excerpt || current.excerpt,
           }),
         });
 
@@ -202,7 +220,7 @@ export function usePageEditor(options?: UsePageEditorOptions) {
           icon: "✓",
         });
 
-        options?.onSaveSuccess?.(state);
+        optionsRef.current?.onSaveSuccess?.(stateRef.current);
         return data;
       } catch (error) {
         console.error("Failed to save page:", error);
@@ -211,7 +229,7 @@ export function usePageEditor(options?: UsePageEditorOptions) {
         throw error;
       }
     },
-    [state, options]
+    []
   );
 
   /**
@@ -225,13 +243,14 @@ export function usePageEditor(options?: UsePageEditorOptions) {
       canonicalUrl?: string;
       isFeatured?: boolean;
     }) => {
-      if (!state.id) {
+      const current = stateRef.current;
+      if (!current.id) {
         toast.error("No page loaded");
         return;
       }
 
       try {
-        const response = await fetch(`/api/pages/${state.id}`, {
+        const response = await fetch(`/api/pages/${current.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(metadata),
@@ -245,7 +264,9 @@ export function usePageEditor(options?: UsePageEditorOptions) {
 
         setState(prev => ({
           ...prev,
-          title: data.title,
+          title: data.title ?? prev.title,
+          metaTitle: data.metaTitle ?? metadata.metaTitle ?? prev.metaTitle,
+          metaDescription: data.metaDescription ?? metadata.metaDescription ?? prev.metaDescription,
         }));
 
         toast.success("Metadata updated");
@@ -256,14 +277,15 @@ export function usePageEditor(options?: UsePageEditorOptions) {
         throw error;
       }
     },
-    [state]
+    []
   );
 
   /**
    * Publish page
    */
   const publishPage = useCallback(async () => {
-    if (!state.id) {
+    const current = stateRef.current;
+    if (!current.id) {
       toast.error("No page loaded");
       return;
     }
@@ -271,7 +293,7 @@ export function usePageEditor(options?: UsePageEditorOptions) {
     setState(prev => ({ ...prev, isPublishing: true }));
 
     try {
-      const response = await fetch(`/api/pages/${state.id}/publish`, {
+      const response = await fetch(`/api/pages/${current.id}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
@@ -289,7 +311,7 @@ export function usePageEditor(options?: UsePageEditorOptions) {
       }));
 
       toast.success("Page published successfully!");
-      options?.onPublishSuccess?.(state);
+      optionsRef.current?.onPublishSuccess?.(stateRef.current);
 
       return data;
     } catch (error) {
@@ -298,7 +320,7 @@ export function usePageEditor(options?: UsePageEditorOptions) {
       setState(prev => ({ ...prev, isPublishing: false }));
       throw error;
     }
-  }, [state, options]);
+  }, []);
 
   /**
    * Delete page
@@ -324,6 +346,8 @@ export function usePageEditor(options?: UsePageEditorOptions) {
         id: null,
         title: "",
         slug: "",
+        metaTitle: "",
+        metaDescription: "",
         contentJson: null,
         excerpt: "",
         status: "DRAFT",

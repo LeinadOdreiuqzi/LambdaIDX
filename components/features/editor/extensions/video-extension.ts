@@ -2,7 +2,7 @@ import { Node, mergeAttributes } from '@tiptap/core';
 
 export interface VideoOptions {
   allowFullscreen: boolean;
-  HTMLAttributes: Record<string, any>;
+  HTMLAttributes: Record<string, unknown>;
 }
 
 declare module '@tiptap/core' {

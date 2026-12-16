@@ -15,6 +15,28 @@ interface BubbleMenuProps {
   editor: Editor | null;
 }
 
+interface BubbleBtnProps {
+  onClick: () => void;
+  isActive?: boolean;
+  children: React.ReactNode;
+}
+
+function Btn({ onClick, isActive, children }: BubbleBtnProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "p-1.5 transition-colors",
+        isActive
+          ? "text-black dark:text-white"
+          : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function BubbleMenu({ editor }: BubbleMenuProps) {
   if (!editor) return null;
 
@@ -51,20 +73,6 @@ export function BubbleMenu({ editor }: BubbleMenuProps) {
     }
     editor.chain().focus().extendMarkRange('link').setLink({ href: safe }).run();
   };
-
-  const Btn = ({ onClick, isActive, children }: any) => (
-    <button
-      onClick={onClick}
-      className={cn(
-        "p-1.5 transition-colors",
-        isActive 
-          ? "text-black dark:text-white" 
-          : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-      )}
-    >
-      {children}
-    </button>
-  );
 
   return (
     <TiptapBubbleMenu

@@ -80,11 +80,6 @@ export default function AdminDashboard() {
     setShowMetadata(false);
   };
 
-  // Sync metadata when page loads
-  useEffect(() => {
-    setMetaTitle(state.title);
-  }, [state.title]);
-
   return (
     <div className="space-y-6">
       {/* Header */}

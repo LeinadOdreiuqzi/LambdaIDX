@@ -32,8 +32,10 @@ function findAncestorNodeIds(
   for (const node of nodes) {
     const currentTrail = [...slugTrail, node.slug];
     const nodeLink = isAdmin ? `${linkPrefix}/${node.id}` : buildPublicPageHref(currentTrail);
+    const matchesCurrent =
+      targetPathname === nodeLink || targetPathname.startsWith(`${nodeLink}/`);
 
-    if (targetPathname === nodeLink || targetPathname.startsWith(`${nodeLink}/`)) {
+    if (matchesCurrent) {
       if (node.children && node.children.length > 0) {
         const childAncestors = findAncestorNodeIds(
           node.children,
@@ -47,6 +49,20 @@ function findAncestorNodeIds(
         }
       }
       return [node.id];
+    }
+
+    // In admin mode URLs are flat (/admin/editor/[id]), so we must search children even when parent doesn't match
+    if (isAdmin && node.children && node.children.length > 0) {
+      const childAncestors = findAncestorNodeIds(
+        node.children,
+        targetPathname,
+        linkPrefix,
+        isAdmin,
+        currentTrail
+      );
+      if (childAncestors) {
+        return [node.id, ...childAncestors];
+      }
     }
   }
   return null;
@@ -245,12 +261,17 @@ const MemoizedNavTreeItem = React.memo(
     return (
       prevProps.item.id === nextProps.item.id &&
       prevProps.item.title === nextProps.item.title &&
+      prevProps.item.slug === nextProps.item.slug &&
       prevProps.item.status === nextProps.item.status &&
-      prevProps.item.children?.length === nextProps.item.children?.length &&
+      prevProps.item.children === nextProps.item.children &&
+      prevProps.slugTrail.join("/") === nextProps.slugTrail.join("/") &&
       prevProps.depth === nextProps.depth &&
       prevProps.isOpen === nextProps.isOpen &&
       prevProps.isActive === nextProps.isActive &&
-      prevProps.isAdmin === nextProps.isAdmin
+      prevProps.isAdmin === nextProps.isAdmin &&
+      prevProps.onAddPage === nextProps.onAddPage &&
+      prevProps.onEditPage === nextProps.onEditPage &&
+      prevProps.onDeletePage === nextProps.onDeletePage
     );
   }
 );

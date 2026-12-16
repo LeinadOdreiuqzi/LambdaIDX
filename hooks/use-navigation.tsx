@@ -40,26 +40,35 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
 
   // Persistence for Left Sidebar
   useEffect(() => {
-    const saved = localStorage.getItem("lambdaidx-sidebar");
-    if (saved !== null) {
-      setIsSidebarOpen(saved === "true");
-    } else if (typeof window !== "undefined" && window.location.pathname === "/") {
-      setIsSidebarOpen(false);
-    }
-    
-    const savedRight = localStorage.getItem("lambdaidx-right-sidebar");
-    if (savedRight !== null) {
-      setIsRightSidebarOpen(savedRight === "true");
-    }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
 
-    const savedNodes = localStorage.getItem("lambdaidx-expanded-nodes");
-    if (savedNodes) {
-      try {
-        setExpandedNodes(new Set(JSON.parse(savedNodes)));
-      } catch (e) {
-        console.error("Failed to parse expanded nodes", e);
+      const saved = localStorage.getItem("lambdaidx-sidebar");
+      if (saved !== null) {
+        setIsSidebarOpen(saved === "true");
+      } else if (typeof window !== "undefined" && window.location.pathname === "/") {
+        setIsSidebarOpen(false);
       }
-    }
+
+      const savedRight = localStorage.getItem("lambdaidx-right-sidebar");
+      if (savedRight !== null) {
+        setIsRightSidebarOpen(savedRight === "true");
+      }
+
+      const savedNodes = localStorage.getItem("lambdaidx-expanded-nodes");
+      if (savedNodes) {
+        try {
+          setExpandedNodes(new Set(JSON.parse(savedNodes)));
+        } catch (e) {
+          console.error("Failed to parse expanded nodes", e);
+        }
+      }
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const toggleSidebar = useCallback(() => {

@@ -99,13 +99,17 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) loadData();
+    });
 
     const handleSync = () => loadData();
     window.addEventListener(SYNC_EVENT, handleSync);
     window.addEventListener("storage", handleSync);
 
     return () => {
+      active = false;
       window.removeEventListener(SYNC_EVENT, handleSync);
       window.removeEventListener("storage", handleSync);
     };

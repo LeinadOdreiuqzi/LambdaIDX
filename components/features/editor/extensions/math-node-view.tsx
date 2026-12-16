@@ -14,13 +14,6 @@ export function MathNodeView({ node, updateAttributes, selected, editor }: NodeV
   // Check if editor is in read-only mode
   const isReadOnly = !editor.isEditable;
 
-  // Sync local state when node attributes change from outside (but not while editing)
-  useEffect(() => {
-    if (!isEditing) {
-      setLatex(node.attrs.latex);
-    }
-  }, [node.attrs.latex, isEditing]);
-
   useEffect(() => {
     if (containerRef.current) {
       try {

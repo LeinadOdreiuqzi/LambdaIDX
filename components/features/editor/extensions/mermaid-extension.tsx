@@ -1,5 +1,5 @@
 import { Node, NodeViewProps, ReactNodeViewRenderer, mergeAttributes, NodeViewWrapper } from '@tiptap/react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import { cn } from '@/lib/utils';
 import { Code2, Play, AlertCircle } from 'lucide-react';
@@ -28,7 +28,8 @@ const MermaidComponent = ({ node, updateAttributes, selected, editor }: NodeView
   const [svg, setSvg] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const uniqueIdRef = useRef(`mermaid_${Math.random().toString(36).substring(2, 9)}`);
+  const reactId = useId();
+  const uniqueId = `mermaid_${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   // Check if editor is in read-only mode
   const isReadOnly = !editor.isEditable;
@@ -36,7 +37,7 @@ const MermaidComponent = ({ node, updateAttributes, selected, editor }: NodeView
   const renderDiagram = async () => {
     try {
       const code = (node.attrs.code || 'graph TD\n  A[Start] --> B(Process)').trim();
-      const renderId = `${uniqueIdRef.current}_${Date.now()}`;
+      const renderId = `${uniqueId}_${Date.now()}`;
       const { svg: renderedSvg } = await mermaid.render(renderId, code);
       setSvg(renderedSvg);
       setError(null);

@@ -88,7 +88,7 @@ function InnerAdminLayout({ children, tree }: AdminClientLayoutProps) {
         </div>
       </main>
 
-      <CommandPalette tree={tree} />
+      <CommandPalette tree={tree} isAdmin={true} linkPrefix="/admin/editor" />
     </div>
   );
 }

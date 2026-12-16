@@ -72,7 +72,7 @@ export function TableOfContents({ editor }: TableOfContentsProps) {
       const elements = Array.from(articleBody.querySelectorAll("h2, h3"))
         .map((element) => {
           const text = element.textContent?.trim() || "";
-          let id = element.id || text.toLowerCase()
+          const id = element.id || text.toLowerCase()
             .trim()
             .replace(/\s+/g, "-")
             .replace(/[^\w-]/g, "") || "section";

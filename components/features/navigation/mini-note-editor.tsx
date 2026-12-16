@@ -122,17 +122,10 @@ export function MiniNoteEditor({
 
 
 
-  const wordCount = useMemo(() => {
-    if (!editor) return 0;
-    const text = editor.getText().trim();
-    if (!text) return 0;
-    return text.split(/\s+/).length;
-  }, [editor?.getText()]);
-
-  const charCount = useMemo(() => {
-    if (!editor) return 0;
-    return editor.getText().length;
-  }, [editor?.getText()]);
+  const plainText = editor ? editor.getText() : "";
+  const trimmedPlainText = plainText.trim();
+  const wordCount = trimmedPlainText ? trimmedPlainText.split(/\s+/).length : 0;
+  const charCount = plainText.length;
 
   if (!editor) {
     return (

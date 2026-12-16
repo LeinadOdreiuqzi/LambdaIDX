@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { use } from "react";
 import { EditorPage } from "@/components/features/editor/editor-page";
 
 interface AdminEditorPageProps {
@@ -8,17 +8,11 @@ interface AdminEditorPageProps {
 }
 
 export default function AdminEditorPage({ params }: AdminEditorPageProps) {
-  const [id, setId] = useState<string | null>(null);
-
-  useEffect(() => {
-    params.then((p) => {
-      setId(p.id);
-    });
-  }, [params]);
+  const { id } = use(params);
 
   return (
     <EditorPage
-      pageId={id || undefined}
+      pageId={id}
       onPublish={(pageId) => {
         console.log("Page published:", pageId);
       }}

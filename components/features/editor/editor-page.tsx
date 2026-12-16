@@ -30,13 +30,11 @@ export function EditorPage({ pageId, onPublish, className }: EditorPageProps) {
     addResource,
     removeResource,
   } = usePageEditor({
-    onSaveSuccess: () => {
+    onPublishSuccess: (published) => {
       router.refresh();
-    },
-    onPublishSuccess: () => {
-      router.refresh();
-      if (state.id && onPublish) {
-        onPublish(state.id);
+      const publishedId = published.id || pageId;
+      if (publishedId && onPublish) {
+        onPublish(publishedId);
       }
     },
   });
@@ -70,9 +68,14 @@ export function EditorPage({ pageId, onPublish, className }: EditorPageProps) {
     if (!pageId) return;
     let isSubscribed = true;
     loadPage(pageId)
-      .then(() => {
+      .then((loaded) => {
         if (isSubscribed) {
           setIsDirty(false);
+          setLoadError(null);
+          if (loaded) {
+            setMetaTitle(loaded.metaTitle || loaded.title || "");
+            setMetaDescription(loaded.metaDescription || loaded.excerpt || "");
+          }
         }
       })
       .catch(() => {
@@ -104,6 +107,7 @@ export function EditorPage({ pageId, onPublish, className }: EditorPageProps) {
         contentJson: state.contentJson || { type: "doc", content: [] },
       });
       if (newPage?.id) {
+        router.refresh();
         router.push(`/admin/editor/${newPage.id}`);
       }
     } finally {
@@ -134,6 +138,7 @@ export function EditorPage({ pageId, onPublish, className }: EditorPageProps) {
       });
       setChildTitle("");
       if (childPage?.id) {
+        router.refresh();
         router.push(`/admin/editor/${childPage.id}`);
       }
     } finally {
@@ -202,10 +207,11 @@ export function EditorPage({ pageId, onPublish, className }: EditorPageProps) {
   }, [state.isSaving, state.id, handleManualSave]);
 
   const handleUpdateMetadata = async () => {
+    const trimmedMetaTitle = metaTitle.trim();
+    const trimmedMetaDescription = metaDescription.trim();
     await updateMetadata({
-      title: metaTitle,
-      metaTitle,
-      metaDescription,
+      ...(trimmedMetaTitle ? { metaTitle: trimmedMetaTitle } : {}),
+      ...(trimmedMetaDescription ? { metaDescription: trimmedMetaDescription } : {}),
     });
   };
 
@@ -451,7 +457,7 @@ export function EditorPage({ pageId, onPublish, className }: EditorPageProps) {
             {/* Rich Text Editor */}
             <RichTextEditor
               ref={editorRef}
-              content={state.contentJson ? JSON.stringify(state.contentJson) : ""}
+              content=""
               onChange={handleSave}
               onDirty={() => setIsDirty(true)}
               documentId={state.id || undefined}

@@ -49,6 +49,40 @@ interface ToolbarProps {
   onToggleFullscreen?: () => void;
 }
 
+interface ToolbarBtnProps {
+  onClick: () => void;
+  isActive?: boolean;
+  disabled?: boolean;
+  title?: string;
+  children: React.ReactNode;
+}
+
+function ToolbarBtn({
+  onClick,
+  isActive = false,
+  disabled = false,
+  title,
+  children,
+}: ToolbarBtnProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={cn(
+        "w-8 h-8 flex items-center justify-center transition-colors border border-transparent",
+        "disabled:opacity-50 disabled:cursor-not-allowed",
+        isActive
+          ? "bg-black text-white dark:bg-white dark:text-black border-black dark:border-white"
+          : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 hover:text-black dark:hover:text-white"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarProps) {
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const videoInputRef = React.useRef<HTMLInputElement>(null);
@@ -68,36 +102,6 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
   }, [editor]);
 
   if (!editor) return null;
-
-  const ToolbarBtn = ({
-    onClick,
-    isActive = false,
-    disabled = false,
-    title,
-    children,
-  }: {
-    onClick: () => void;
-    isActive?: boolean;
-    disabled?: boolean;
-    title?: string;
-    children: React.ReactNode;
-  }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={cn(
-        "w-8 h-8 flex items-center justify-center transition-colors border border-transparent",
-        "disabled:opacity-50 disabled:cursor-not-allowed",
-        isActive
-          ? "bg-black text-white dark:bg-white dark:text-black border-black dark:border-white"
-          : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 hover:text-black dark:hover:text-white"
-      )}
-    >
-      {children}
-    </button>
-  );
 
   const sanitizeUrl = (rawUrl: string): string | null => {
     const trimmed = rawUrl.trim();
@@ -268,13 +272,13 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
           <Scale className="w-4 h-4 text-teal-500" />
         </ToolbarBtn>
         <ToolbarBtn 
-          onClick={() => (editor as any).commands.addFootnote()} 
+          onClick={() => (editor.commands as unknown as { addFootnote: () => boolean }).addFootnote()} 
           title="Insert Footnote / Citation"
         >
           <Hash className="w-4 h-4 text-blue-500" />
         </ToolbarBtn>
         <ToolbarBtn 
-          onClick={() => (editor as any).commands.setPageBreak()} 
+          onClick={() => (editor.commands as unknown as { setPageBreak: () => boolean }).setPageBreak()} 
           title="Insert Page Break"
         >
           <Scissors className="w-4 h-4 text-amber-500" />
@@ -329,7 +333,7 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
               const loadingToast = toast.loading(`Uploading video...`);
               uploadFile(formData).then(res => {
                 toast.dismiss(loadingToast);
-                (editor as any).commands.setVideo({ src: res.url });
+                (editor.commands as unknown as { setVideo: (opts: { src: string }) => boolean }).setVideo({ src: res.url });
                 toast.success('Video uploaded');
               }).catch(() => {
                 toast.dismiss(loadingToast);
@@ -345,7 +349,7 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
           <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-1" />
           
           <ToolbarBtn 
-            onClick={() => (editor as any).commands.setMermaid()} 
+            onClick={() => (editor.commands as unknown as { setMermaid: () => boolean }).setMermaid()} 
             title="Scientific Diagram (Mermaid)"
           >
             <Network className="w-4 h-4 text-emerald-500" />

@@ -75,33 +75,35 @@ export function TopicRelationsEditor({
   const [isSearching, setIsSearching] = useState(false);
   const [selectedRelationType, setSelectedRelationType] = useState<RelationTypeOption>("RELATED");
 
-  // Fetch search suggestions
+  // Fetch search suggestions with AbortController
   React.useEffect(() => {
-    if (searchQuery.trim().length < 2) return;
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) return;
 
-    let isSubscribed = true;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const url = `/api/pages/search-relations?q=${encodeURIComponent(searchQuery.trim())}${
+        const url = `/api/pages/search-relations?q=${encodeURIComponent(trimmed)}${
           currentPageId ? `&excludeId=${currentPageId}` : ""
         }`;
-        const res = await fetch(url);
-        if (res.ok && isSubscribed) {
+        const res = await fetch(url, { signal: controller.signal });
+        if (res.ok && !controller.signal.aborted) {
           const { data } = await res.json();
           setSearchResults(data || []);
         }
       } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
         console.error("Search relations error:", err);
       } finally {
-        if (isSubscribed) {
+        if (!controller.signal.aborted) {
           setIsSearching(false);
         }
       }
     }, 300);
 
     return () => {
-      isSubscribed = false;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [searchQuery, currentPageId]);
@@ -181,7 +183,14 @@ export function TopicRelationsEditor({
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchQuery(val);
+                if (val.trim().length < 2) {
+                  setSearchResults([]);
+                  setIsSearching(false);
+                }
+              }}
               placeholder="Buscar título de página para vincular..."
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
