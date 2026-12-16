@@ -136,7 +136,7 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
   const setLink = () => {
     const previousUrl = editor.getAttributes('link').href;
     const url = window.prompt('URL del enlace:', previousUrl);
-    
+
     // cancelled
     if (url === null) return;
 
@@ -201,13 +201,13 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
         <ToolbarBtn onClick={addImage} title="Image">
           <ImageIcon className="w-4 h-4" />
         </ToolbarBtn>
-        <ToolbarBtn 
-          onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} 
+        <ToolbarBtn
+          onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
           title="Insert Table"
         >
           <TableIcon className="w-4 h-4" />
         </ToolbarBtn>
-        <ToolbarBtn 
+        <ToolbarBtn
           onClick={() => editor.chain().focus().insertContent({
             type: 'columnGroup',
             attrs: { cols: 2 },
@@ -215,12 +215,12 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
               { type: 'column', content: [{ type: 'paragraph' }] },
               { type: 'column', content: [{ type: 'paragraph' }] }
             ]
-          }).run()} 
+          }).run()}
           title="2 Columns"
         >
           <Columns2 className="w-4 h-4" />
         </ToolbarBtn>
-        <ToolbarBtn 
+        <ToolbarBtn
           onClick={() => editor.chain().focus().insertContent({
             type: 'columnGroup',
             attrs: { cols: 3 },
@@ -229,63 +229,63 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
               { type: 'column', content: [{ type: 'paragraph' }] },
               { type: 'column', content: [{ type: 'paragraph' }] }
             ]
-          }).run()} 
+          }).run()}
           title="3 Columns"
         >
           <Columns3 className="w-4 h-4" />
         </ToolbarBtn>
         <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-1" />
-        <ToolbarBtn 
-          onClick={() => editor.chain().focus().insertContent({ type: 'math', attrs: { latex: 'E = mc^2' } }).insertContent(' ').run()} 
+        <ToolbarBtn
+          onClick={() => editor.chain().focus().insertContent({ type: 'math', attrs: { latex: 'E = mc^2' } }).insertContent(' ').run()}
           title="Math Formula (LaTeX)"
         >
           <Sigma className="w-4 h-4" />
         </ToolbarBtn>
-        <ToolbarBtn 
-          onClick={() => editor.chain().focus().insertContent({ 
-            type: 'callout', 
+        <ToolbarBtn
+          onClick={() => editor.chain().focus().insertContent({
+            type: 'callout',
             attrs: { type: 'info' },
             content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Nota científica...' }] }]
-          }).run()} 
+          }).run()}
           title="Info Callout"
         >
           <Info className="w-4 h-4" />
         </ToolbarBtn>
-        <ToolbarBtn 
-          onClick={() => editor.chain().focus().insertContent({ 
-            type: 'callout', 
+        <ToolbarBtn
+          onClick={() => editor.chain().focus().insertContent({
+            type: 'callout',
             attrs: { type: 'theorem' },
             content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Teorema...' }] }]
-          }).run()} 
+          }).run()}
           title="Theorem"
         >
           <BookOpen className="w-4 h-4 text-indigo-500" />
         </ToolbarBtn>
-        <ToolbarBtn 
-          onClick={() => editor.chain().focus().insertContent({ 
-            type: 'callout', 
+        <ToolbarBtn
+          onClick={() => editor.chain().focus().insertContent({
+            type: 'callout',
             attrs: { type: 'law' },
             content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ley científica...' }] }]
-          }).run()} 
+          }).run()}
           title="Scientific Law"
         >
           <Scale className="w-4 h-4 text-teal-500" />
         </ToolbarBtn>
-        <ToolbarBtn 
-          onClick={() => (editor.commands as unknown as { addFootnote: () => boolean }).addFootnote()} 
+        <ToolbarBtn
+          onClick={() => (editor.commands as unknown as { addFootnote: () => boolean }).addFootnote()}
           title="Insert Footnote / Citation"
         >
           <Hash className="w-4 h-4 text-blue-500" />
         </ToolbarBtn>
-        <ToolbarBtn 
-          onClick={() => (editor.commands as unknown as { setPageBreak: () => boolean }).setPageBreak()} 
+        <ToolbarBtn
+          onClick={() => (editor.commands as unknown as { setPageBreak: () => boolean }).setPageBreak()}
           title="Insert Page Break"
         >
           <Scissors className="w-4 h-4 text-amber-500" />
         </ToolbarBtn>
 
-        <ToolbarBtn 
-          onClick={() => editor.chain().focus().toggleTaskList().run()} 
+        <ToolbarBtn
+          onClick={() => editor.chain().focus().toggleTaskList().run()}
           isActive={editor.isActive('taskList')}
           title="Task List"
         >
@@ -294,10 +294,10 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
 
         {/* ─── MEDIA UPLOADS (ANTI-VENOM) ─── */}
         <div className="flex items-center gap-1 pl-2 ml-2 border-l border-zinc-200 dark:border-zinc-800">
-          <input 
-            type="file" 
-            accept="image/jpeg,image/png,image/gif,image/webp" 
-            className="hidden" 
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            className="hidden"
             ref={imageInputRef}
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -320,10 +320,10 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
             <FileImage className="w-4 h-4" />
           </ToolbarBtn>
 
-          <input 
-            type="file" 
-            accept="video/mp4,video/webm,video/ogg,video/quicktime" 
-            className="hidden" 
+          <input
+            type="file"
+            accept="video/mp4,video/webm,video/ogg,video/quicktime"
+            className="hidden"
             ref={videoInputRef}
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -347,9 +347,9 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
           </ToolbarBtn>
 
           <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-1" />
-          
-          <ToolbarBtn 
-            onClick={() => (editor.commands as unknown as { setMermaid: () => boolean }).setMermaid()} 
+
+          <ToolbarBtn
+            onClick={() => (editor.commands as unknown as { setMermaid: () => boolean }).setMermaid()}
             title="Scientific Diagram (Mermaid)"
           >
             <Network className="w-4 h-4 text-emerald-500" />
@@ -361,9 +361,9 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
           <div className="flex items-center gap-2 pl-2 ml-2 border-l border-zinc-200 dark:border-zinc-800 animate-in fade-in slide-in-from-left-2">
             <div className="flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
               <Palette className="w-3.5 h-3.5 text-zinc-500" />
-              <input 
-                type="color" 
-                value={editor.getAttributes('callout').color || '#6366f1'} 
+              <input
+                type="color"
+                value={editor.getAttributes('callout').color || '#6366f1'}
                 onChange={(e) => editor.chain().focus().updateAttributes('callout', { color: e.target.value }).run()}
                 className="w-4 h-4 p-0 border-none bg-transparent cursor-pointer rounded-sm"
                 title="Custom accent color"
@@ -402,8 +402,8 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
 
         <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-1" />
 
-        <ToolbarBtn 
-          onClick={() => onToggleFullscreen?.()} 
+        <ToolbarBtn
+          onClick={() => onToggleFullscreen?.()}
           isActive={isFullscreen}
           title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
         >
@@ -491,8 +491,8 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
       {/* ─── CONTEXTUAL TABLE TOOLS ─── */}
       {editor.isActive('table') && (
         <div className="flex items-center gap-1 pl-2 ml-2 border-l border-zinc-200 dark:border-zinc-800 animate-in fade-in slide-in-from-left-2">
-          <ToolbarBtn 
-            onClick={() => editor.chain().focus().addColumnAfter().run()} 
+          <ToolbarBtn
+            onClick={() => editor.chain().focus().addColumnAfter().run()}
             title="Add Column After"
             disabled={!editor.can().addColumnAfter()}
           >
@@ -501,8 +501,8 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
               <span className="text-[10px] font-mono">COL</span>
             </div>
           </ToolbarBtn>
-          <ToolbarBtn 
-            onClick={() => editor.chain().focus().addRowAfter().run()} 
+          <ToolbarBtn
+            onClick={() => editor.chain().focus().addRowAfter().run()}
             title="Add Row After"
             disabled={!editor.can().addRowAfter()}
           >
@@ -511,22 +511,22 @@ export function Toolbar({ editor, isFullscreen, onToggleFullscreen }: ToolbarPro
               <span className="text-[10px] font-mono">ROW</span>
             </div>
           </ToolbarBtn>
-          <ToolbarBtn 
-            onClick={() => editor.chain().focus().deleteColumn().run()} 
+          <ToolbarBtn
+            onClick={() => editor.chain().focus().deleteColumn().run()}
             title="Delete Column"
             disabled={!editor.can().deleteColumn()}
           >
             <MinusSquare className="w-3.5 h-3.5 text-red-500" />
           </ToolbarBtn>
-          <ToolbarBtn 
-            onClick={() => editor.chain().focus().deleteRow().run()} 
+          <ToolbarBtn
+            onClick={() => editor.chain().focus().deleteRow().run()}
             title="Delete Row"
             disabled={!editor.can().deleteRow()}
           >
             <MinusSquare className="w-3.5 h-3.5 text-red-500" />
           </ToolbarBtn>
-          <ToolbarBtn 
-            onClick={() => editor.chain().focus().deleteTable().run()} 
+          <ToolbarBtn
+            onClick={() => editor.chain().focus().deleteTable().run()}
             title="Delete Table"
             disabled={!editor.can().deleteTable()}
           >
