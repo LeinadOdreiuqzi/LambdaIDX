@@ -1,10 +1,31 @@
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
+const DISPLAY_DOMAIN = (
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+  "lambdaidx.dpdns.org"
+)
+  .replace(/^https?:\/\//i, "")
+  .replace(/\/.*$/, "")
+  .toUpperCase();
+
 export async function GET(request: NextRequest) {
   try {
+    const clientIp = getClientIp(request);
+    const rateLimit = await checkRateLimit(`og:${clientIp}`, 60, 60);
+    if (!rateLimit.success) {
+      return new Response("Too Many Requests", {
+        status: 429,
+        headers: {
+          "Retry-After": String(rateLimit.resetSeconds),
+        },
+      });
+    }
+
     const { searchParams } = new URL(request.url);
 
     const title = (searchParams.get("title") || "LambdaIDX Knowledge Base").slice(0, 150);
@@ -138,13 +159,16 @@ export async function GET(request: NextRequest) {
             }}
           >
             <span>KNOWLEDGE INFRASTRUCTURE</span>
-            <span>LAMBDAIDX.COM</span>
+            <span>{DISPLAY_DOMAIN}</span>
           </div>
         </div>
       ),
       {
         width: 1200,
         height: 630,
+        headers: {
+          "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+        },
       }
     );
   } catch (error) {

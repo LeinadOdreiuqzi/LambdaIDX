@@ -1,8 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PageService } from "@/services/page-service";
 import { idSchema, addResourceSchema } from "@/lib/validation";
-import { RelationType, ResourceType } from "@prisma/client";
+import { RelationType } from "@prisma/client";
 import { requireAdminSession, AuthError } from "@/lib/auth";
+import { z } from "zod";
+
+const relationPayloadSchema = z.object({
+  targetId: idSchema,
+  type: z.enum(["PREREQUISITE", "NEXT_STEP", "RELATED", "REFERENCE", "CHILD_TOPIC"]).default("RELATED"),
+});
+
+const tagPayloadSchema = z.object({
+  tag: z.string().trim().min(1, "Tag name is required").max(60, "Tag name is too long"),
+});
+
+const removeResourcePayloadSchema = z.object({
+  resourceId: idSchema,
+});
 
 /**
  * GET /api/pages/[id]/relations - Fetch relations, tags, and resources for a page
@@ -66,45 +80,70 @@ export async function POST(
       );
     }
 
-    const body = await request.json();
+    let body: { action?: unknown; payload?: unknown };
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
+    }
     const { action, payload } = body;
 
     const pageId = idValidation.data;
 
     switch (action) {
       case "add_relation": {
-        const { targetId, type } = payload || {};
-        if (!targetId) {
-          return NextResponse.json({ success: false, error: "Missing targetId" }, { status: 400 });
+        const parsed = relationPayloadSchema.safeParse(payload);
+        if (!parsed.success) {
+          return NextResponse.json(
+            { success: false, error: parsed.error.issues.map((e) => e.message).join(", ") },
+            { status: 400 }
+          );
         }
-        const rel = await PageService.addPageRelation(pageId, targetId, (type as RelationType) || "RELATED");
+        const rel = await PageService.addPageRelation(
+          pageId,
+          parsed.data.targetId,
+          parsed.data.type as RelationType
+        );
         return NextResponse.json({ success: true, data: rel });
       }
 
       case "remove_relation": {
-        const { targetId, type } = payload || {};
-        if (!targetId) {
-          return NextResponse.json({ success: false, error: "Missing targetId" }, { status: 400 });
+        const parsed = relationPayloadSchema.safeParse(payload);
+        if (!parsed.success) {
+          return NextResponse.json(
+            { success: false, error: parsed.error.issues.map((e) => e.message).join(", ") },
+            { status: 400 }
+          );
         }
-        const res = await PageService.removePageRelation(pageId, targetId, (type as RelationType) || "RELATED");
+        const res = await PageService.removePageRelation(
+          pageId,
+          parsed.data.targetId,
+          parsed.data.type as RelationType
+        );
         return NextResponse.json({ success: true, data: res });
       }
 
       case "add_tag": {
-        const { tag } = payload || {};
-        if (!tag) {
-          return NextResponse.json({ success: false, error: "Missing tag name" }, { status: 400 });
+        const parsed = tagPayloadSchema.safeParse(payload);
+        if (!parsed.success) {
+          return NextResponse.json(
+            { success: false, error: parsed.error.issues.map((e) => e.message).join(", ") },
+            { status: 400 }
+          );
         }
-        const createdTag = await PageService.addPageTag(pageId, tag);
+        const createdTag = await PageService.addPageTag(pageId, parsed.data.tag);
         return NextResponse.json({ success: true, data: createdTag });
       }
 
       case "remove_tag": {
-        const { tag } = payload || {};
-        if (!tag) {
-          return NextResponse.json({ success: false, error: "Missing tag name" }, { status: 400 });
+        const parsed = tagPayloadSchema.safeParse(payload);
+        if (!parsed.success) {
+          return NextResponse.json(
+            { success: false, error: parsed.error.issues.map((e) => e.message).join(", ") },
+            { status: 400 }
+          );
         }
-        const res = await PageService.removePageTag(pageId, tag);
+        const res = await PageService.removePageTag(pageId, parsed.data.tag);
         return NextResponse.json({ success: true, data: res });
       }
 
@@ -121,11 +160,20 @@ export async function POST(
       }
 
       case "remove_resource": {
-        const { resourceId } = payload || {};
-        if (!resourceId) {
-          return NextResponse.json({ success: false, error: "Missing resourceId" }, { status: 400 });
+        const parsed = removeResourcePayloadSchema.safeParse(payload);
+        if (!parsed.success) {
+          return NextResponse.json(
+            { success: false, error: parsed.error.issues.map((e) => e.message).join(", ") },
+            { status: 400 }
+          );
         }
-        const res = await PageService.removePageResource(resourceId);
+        const res = await PageService.removePageResource(parsed.data.resourceId, pageId);
+        if (!res) {
+          return NextResponse.json(
+            { success: false, error: "Resource not found for this page" },
+            { status: 404 }
+          );
+        }
         return NextResponse.json({ success: true, data: res });
       }
 

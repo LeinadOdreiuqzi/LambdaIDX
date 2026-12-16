@@ -65,8 +65,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    revalidatePath("/", "layout");
-    revalidatePath("/index", "layout");
+    revalidatePath("/admin", "layout");
+    if (page.status === "PUBLISHED") {
+      revalidatePath("/index");
+    }
 
     return NextResponse.json(
       {

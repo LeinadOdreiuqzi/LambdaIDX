@@ -1,6 +1,9 @@
 import crypto from "crypto";
+import { promisify } from "util";
 import { cookies } from "next/headers";
 import { UserRole } from "@prisma/client";
+
+const scryptAsync = promisify(crypto.scrypt);
 
 const AUTH_COOKIE_NAME = "lambdaidx_session";
 const MIN_SESSION_SECRET_BYTES = 32;
@@ -51,24 +54,25 @@ export interface SessionPayload {
 }
 
 /**
- * Cifra una contrasena usando Scrypt con salt aleatorio seguro
+ * Cifra una contrasena usando Scrypt asincrono con salt aleatorio seguro
  */
-export function hashPassword(password: string): string {
+export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString("hex");
-  const derivedKey = crypto.scryptSync(password, salt, 64);
+  const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
   return `${salt}:${derivedKey.toString("hex")}`;
 }
 
 /**
- * Verifica una contrasena en texto plano contra su hash almacenado
+ * Verifica una contrasena en texto plano contra su hash almacenado (sin bloquear el event loop)
  */
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   try {
     const [salt, key] = storedHash.split(":");
     if (!salt || !key) return false;
 
     const keyBuffer = Buffer.from(key, "hex");
-    const derivedKey = crypto.scryptSync(password, salt, 64);
+    const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
+    if (keyBuffer.length !== derivedKey.length) return false;
     return crypto.timingSafeEqual(keyBuffer, derivedKey);
   } catch (error) {
     console.error("Error al verificar contrasena:", error);

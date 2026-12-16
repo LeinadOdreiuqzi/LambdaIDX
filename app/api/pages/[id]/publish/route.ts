@@ -35,9 +35,11 @@ export async function POST(
       );
     }
 
-    revalidatePath(`/index/${page.slug}`);
-    revalidatePath("/", "layout");
-    revalidatePath("/index", "layout");
+    const breadcrumbs = await PageService.getBreadcrumbs({ path: page.path, id: page.id });
+    const canonicalHref = breadcrumbs.at(-1)?.href || `/index/${page.slug}`;
+    revalidatePath(canonicalHref);
+    revalidatePath("/index");
+    revalidatePath("/admin", "layout");
 
     return NextResponse.json({
       success: true,

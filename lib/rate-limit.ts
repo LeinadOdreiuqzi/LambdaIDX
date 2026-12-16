@@ -16,6 +16,17 @@ const memoryStore = new Map<string, { count: number; resetTime: number }>();
  * @param limit Numero maximo de peticiones permitidas en la ventana
  * @param windowSeconds Tamano de la ventana en segundos
  */
+// Atomic fixed-window counter: increments key, sets EXPIRE if newly created or missing TTL, returns [count, ttl]
+const RATE_LIMIT_LUA = `
+local current = redis.call("INCR", KEYS[1])
+local ttl = redis.call("TTL", KEYS[1])
+if current == 1 or ttl < 0 then
+  redis.call("EXPIRE", KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
+return { current, ttl }
+`;
+
 export async function checkRateLimit(
   identifier: string,
   limit = 10,
@@ -27,13 +38,15 @@ export async function checkRateLimit(
   if (redis) {
     try {
       const key = `ratelimit:${identifier}`;
-      const count = await redis.incr(key);
+      const result = (await redis.eval(
+        RATE_LIMIT_LUA,
+        1,
+        key,
+        String(windowSeconds)
+      )) as [number, number];
 
-      if (count === 1) {
-        await redis.expire(key, windowSeconds);
-      }
-
-      const ttl = await redis.ttl(key);
+      const count = Number(result?.[0] ?? 1);
+      const ttl = Number(result?.[1] ?? windowSeconds);
       const resetSeconds = ttl > 0 ? ttl : windowSeconds;
 
       return {

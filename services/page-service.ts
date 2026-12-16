@@ -234,7 +234,7 @@ export class PageService {
         return this.getMockHierarchy();
       }
 
-      const cacheKey = includeAll ? "hierarchy:tree:full" : CacheService.keys.hierarchy();
+      const cacheKey = includeAll ? CacheService.keys.hierarchyAdmin() : CacheService.keys.hierarchy();
       const cached = await CacheService.get<NavPage[]>(cacheKey);
       if (cached && Array.isArray(cached) && cached.length > 0) {
         return cached;
@@ -407,6 +407,12 @@ export class PageService {
         path: page.path,
         parentId: page.parentId,
         status: page.status,
+        metaTitle: page.metaTitle,
+        metaDescription: page.metaDescription,
+        canonicalUrl: page.canonicalUrl,
+        publishedAt: page.publishedAt,
+        createdAt: page.createdAt,
+        updatedAt: page.updatedAt,
         relations: relData.relations,
         tags: relData.tags,
         resources: relData.resources,
@@ -630,8 +636,11 @@ export class PageService {
         },
       });
 
-      // Invalidate Redis hierarchy and page caches
-      await CacheService.invalidatePageCaches(page.id, page.slug, page.path);
+      // Newly created pages start as DRAFT: only invalidate admin hierarchy cache
+      await CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
+        affectsPublic: false,
+        affectsHierarchy: true,
+      });
 
       return {
         id: page.id,
@@ -806,7 +815,7 @@ export class PageService {
     });
 
     await Promise.all([
-      CacheService.del("hierarchy:tree:full"),
+      CacheService.del(CacheService.keys.hierarchyAdmin()),
       CacheService.del(CacheService.keys.hierarchy()),
       CacheService.delPattern("hierarchy:tree:branch:*"),
     ]);
@@ -839,7 +848,12 @@ export class PageService {
         },
       });
 
-      await CacheService.invalidatePageCaches(page.id, page.slug, page.path);
+      if (page.status === "PUBLISHED") {
+        await CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
+          affectsPublic: true,
+          affectsHierarchy: false,
+        });
+      }
 
       return {
         id: page.id,
@@ -875,7 +889,10 @@ export class PageService {
         },
       });
 
-      await CacheService.invalidatePageCaches(page.id, page.slug, page.path);
+      await CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
+        affectsPublic: true,
+        affectsHierarchy: true,
+      });
 
       return {
         id: page.id,
@@ -923,7 +940,10 @@ export class PageService {
         },
       });
 
-      await CacheService.invalidatePageCaches(page.id, page.slug, page.path);
+      await CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
+        affectsPublic: page.status === "PUBLISHED",
+        affectsHierarchy: Boolean(data.title),
+      });
 
       return {
         id: page.id,
@@ -950,13 +970,20 @@ export class PageService {
         throw new Error("Database not configured");
       }
 
+      let deletedStatus = "DRAFT";
+      let deletedSlug: string | undefined;
+      let deletedPath: string | undefined;
+      let hasDescendants = false;
+
       await prisma.$transaction(async (tx) => {
         const page = await tx.page.findUnique({
           where: { id },
           select: {
             id: true,
+            slug: true,
             path: true,
             depth: true,
+            status: true,
           },
         });
 
@@ -964,18 +991,23 @@ export class PageService {
           throw new Error("Page not found");
         }
 
+        deletedStatus = page.status;
+        deletedSlug = page.slug;
+        deletedPath = page.path;
+
         const descendantPathPrefix = `${page.path}/`;
         const depthReduction = page.depth + 1;
         const pattern = `${descendantPathPrefix}%`;
 
         // Promote direct children to root level and repair descendant subtree using safe parameterized execution
-        await tx.$executeRaw`
+        const updatedCount = await tx.$executeRaw`
           UPDATE "Page"
           SET
             path = REPLACE(path, ${descendantPathPrefix}, ''),
             depth = depth - ${depthReduction}
           WHERE path LIKE ${pattern}
         `;
+        hasDescendants = Number(updatedCount) > 0;
 
         await tx.page.updateMany({
           where: { parentId: id },
@@ -987,9 +1019,11 @@ export class PageService {
         });
       });
 
-      await CacheService.invalidatePageCaches(id);
-      await CacheService.delPattern("page:slug:*");
-      await CacheService.delPattern("breadcrumbs:path:*");
+      await CacheService.invalidatePageCaches(id, deletedSlug, deletedPath, {
+        affectsPublic: deletedStatus === "PUBLISHED" || hasDescendants,
+        affectsHierarchy: true,
+        affectsSubtree: hasDescendants,
+      });
 
       return true;
     } catch (error) {
@@ -1222,7 +1256,7 @@ export class PageService {
       // Strict String Primitive Validation to prevent Prisma Object Query Injection
       const cleanSourceId = typeof sourceId === "string" ? sourceId.trim() : String(sourceId || "").trim();
       const cleanTargetId = typeof targetId === "string" ? targetId.trim() : String(targetId || "").trim();
-      const validTypes: RelationType[] = ["PREREQUISITE", "NEXT_STEP", "RELATED"];
+      const validTypes: RelationType[] = ["PREREQUISITE", "NEXT_STEP", "RELATED", "REFERENCE", "CHILD_TOPIC"];
       const cleanType: RelationType = validTypes.includes(type) ? type : "RELATED";
 
       if (!cleanSourceId || !cleanTargetId || cleanSourceId === cleanTargetId) {
@@ -1245,8 +1279,10 @@ export class PageService {
         update: {},
       });
 
-      await CacheService.invalidatePageCaches(cleanSourceId);
-      await CacheService.invalidatePageCaches(cleanTargetId);
+      await Promise.all([
+        CacheService.invalidatePageCaches(cleanSourceId, undefined, undefined, { affectsHierarchy: false }),
+        CacheService.invalidatePageCaches(cleanTargetId, undefined, undefined, { affectsHierarchy: false }),
+      ]);
 
       return relation;
     } catch (error) {
@@ -1265,7 +1301,7 @@ export class PageService {
       // Strict Primitive Sanitization against Object Query Injection (Aikido Security Audit)
       const cleanSourceId = typeof sourceId === "string" ? sourceId.trim() : String(sourceId || "").trim();
       const cleanTargetId = typeof targetId === "string" ? targetId.trim() : String(targetId || "").trim();
-      const validTypes: RelationType[] = ["PREREQUISITE", "NEXT_STEP", "RELATED"];
+      const validTypes: RelationType[] = ["PREREQUISITE", "NEXT_STEP", "RELATED", "REFERENCE", "CHILD_TOPIC"];
 
       if (!cleanSourceId || !cleanTargetId || !validTypes.includes(type)) {
         return false;
@@ -1279,8 +1315,10 @@ export class PageService {
         },
       });
 
-      await CacheService.invalidatePageCaches(cleanSourceId);
-      await CacheService.invalidatePageCaches(cleanTargetId);
+      await Promise.all([
+        CacheService.invalidatePageCaches(cleanSourceId, undefined, undefined, { affectsHierarchy: false }),
+        CacheService.invalidatePageCaches(cleanTargetId, undefined, undefined, { affectsHierarchy: false }),
+      ]);
 
       return true;
     } catch (error) {
@@ -1324,7 +1362,7 @@ export class PageService {
         update: {},
       });
 
-      await CacheService.invalidatePageCaches(cleanPageId);
+      await CacheService.invalidatePageCaches(cleanPageId, undefined, undefined, { affectsHierarchy: false });
 
       return tag;
     } catch (error) {
@@ -1358,7 +1396,7 @@ export class PageService {
         where: { pageId: cleanPageId, tagId: tag.id },
       });
 
-      await CacheService.invalidatePageCaches(cleanPageId);
+      await CacheService.invalidatePageCaches(cleanPageId, undefined, undefined, { affectsHierarchy: false });
 
       return true;
     } catch (error) {
@@ -1390,7 +1428,7 @@ export class PageService {
         },
       });
 
-      await CacheService.invalidatePageCaches(cleanPageId);
+      await CacheService.invalidatePageCaches(cleanPageId, undefined, undefined, { affectsHierarchy: false });
 
       return resource;
     } catch (error) {
@@ -1402,11 +1440,12 @@ export class PageService {
   /**
    * Removes an external resource from a page
    */
-  static async removePageResource(resourceId: string) {
+  static async removePageResource(resourceId: string, expectedPageId?: string) {
     try {
       if (!process.env.DATABASE_URL) throw new Error("Database not configured");
 
       const cleanResourceId = typeof resourceId === "string" ? resourceId.trim() : String(resourceId || "").trim();
+      const cleanExpectedPageId = expectedPageId ? expectedPageId.trim() : undefined;
       if (!cleanResourceId) return false;
 
       const resource = await prisma.pageResource.findUnique({
@@ -1414,13 +1453,18 @@ export class PageService {
         select: { pageId: true },
       });
 
+      if (!resource) return false;
+      if (cleanExpectedPageId && resource.pageId !== cleanExpectedPageId) {
+        return false;
+      }
+
       await prisma.pageResource.delete({
         where: { id: cleanResourceId },
       });
 
-      if (resource?.pageId) {
-        await CacheService.invalidatePageCaches(resource.pageId);
-      }
+      await CacheService.invalidatePageCaches(resource.pageId, undefined, undefined, {
+        affectsHierarchy: false,
+      });
 
       return true;
     } catch (error) {

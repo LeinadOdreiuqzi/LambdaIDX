@@ -6,32 +6,49 @@ import { NavPage } from "@/types";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const nodeId = searchParams.get("nodeId");
+    const rawNodeId = searchParams.get("nodeId")?.trim() || null;
+    const isSpecificBranch = Boolean(rawNodeId && rawNodeId !== "all");
 
-    const cacheKey = nodeId
-      ? `hierarchy:tree:branch:${nodeId}`
-      : "hierarchy:tree:full";
-
-    // 1. Check Redis Cache for sub-5ms response
-    const cachedTree = await CacheService.get<NavPage[]>(cacheKey);
-    if (cachedTree) {
-      return NextResponse.json({
-        success: true,
-        source: "cache",
-        tree: cachedTree,
-      });
+    // Reject overly long nodeId values to avoid cache key abuse
+    if (rawNodeId && rawNodeId.length > 128) {
+      return NextResponse.json(
+        { success: false, error: "Invalid nodeId parameter" },
+        { status: 400 }
+      );
     }
 
-    // 2. Fetch full hierarchy from DB / PageService
-    const fullTree = await PageService.getHierarchyTree();
+    const cacheKey = isSpecificBranch && rawNodeId
+      ? CacheService.keys.hierarchyBranch(rawNodeId)
+      : CacheService.keys.hierarchy();
+
+    // 1. Check Redis Cache for sub-5ms response (public-only keys)
+    const cachedTree = await CacheService.get<NavPage[]>(cacheKey);
+    if (cachedTree) {
+      return NextResponse.json(
+        {
+          success: true,
+          source: "cache",
+          tree: cachedTree,
+        },
+        {
+          headers: {
+            "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          },
+        }
+      );
+    }
+
+    // 2. Fetch public-only hierarchy from DB / PageService
+    const fullTree = await PageService.getHierarchyTree(false);
 
     let resultTree = fullTree;
+    let shouldCache = !isSpecificBranch;
 
     // Filter by branch if nodeId parameter is supplied
-    if (nodeId && nodeId !== "all") {
+    if (isSpecificBranch && rawNodeId) {
       const findBranch = (nodes: NavPage[]): NavPage | null => {
         for (const n of nodes) {
-          if (n.id === nodeId || n.slug === nodeId) return n;
+          if (n.id === rawNodeId || n.slug === rawNodeId) return n;
           if (n.children && n.children.length > 0) {
             const match = findBranch(n.children);
             if (match) return match;
@@ -41,17 +58,32 @@ export async function GET(request: Request) {
       };
 
       const matchedBranch = findBranch(fullTree);
-      resultTree = matchedBranch ? [matchedBranch] : fullTree;
+      if (matchedBranch) {
+        resultTree = [matchedBranch];
+        shouldCache = true;
+      } else {
+        // Do NOT cache unmatched arbitrary nodeId keys (prevents Redis OOM DoS)
+        resultTree = fullTree;
+        shouldCache = false;
+      }
     }
 
-    // Cache the result for 5 minutes (300 seconds)
-    await CacheService.set(cacheKey, resultTree, 300);
+    if (shouldCache) {
+      await CacheService.set(cacheKey, resultTree, 300);
+    }
 
-    return NextResponse.json({
-      success: true,
-      source: "database",
-      tree: resultTree,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        source: "database",
+        tree: resultTree,
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        },
+      }
+    );
   } catch (error) {
     console.error("Failed to fetch hierarchy tree API:", error);
     return NextResponse.json(

@@ -2,12 +2,11 @@ import React, { Suspense, cache } from "react";
 import { notFound } from "next/navigation";
 import { PageService, renderTipTapToHtml } from "@/services/page-service";
 import { ArticleView } from "@/components/features/content/article-view";
-import { generateArticleJsonLd, generateBreadcrumbJsonLd } from "@/lib/json-ld";
+import { generateArticleJsonLd, generateBreadcrumbJsonLd, serializeJsonLd } from "@/lib/json-ld";
 import { Metadata } from "next";
 
 interface PageProps {
   params: Promise<{ slug: string[] }>;
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
 export const revalidate = 300;
@@ -17,48 +16,59 @@ const getCachedPage = cache(async (slugKey: string) => {
   return PageService.getPageByNestedSlugs(segments);
 });
 
-const BASE_URL =
+const getCachedBreadcrumbs = cache(async (path: string, id: string) => {
+  return PageService.getBreadcrumbs({ path, id });
+});
+
+const BASE_URL = (
   process.env.NEXT_PUBLIC_APP_URL ||
   (process.env.VERCEL_PROJECT_PRODUCTION_URL
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://lambdaidx.dpdns.org");
+    : "https://lambdaidx.dpdns.org")
+).replace(/\/+$/, "");
 
 /**
- * Generate dynamic SEO metadata for each knowledge page.
+ * Generate dynamic SEO metadata for each knowledge page (ISR-compatible: no searchParams).
  */
-export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const resolvedSearchParams = await searchParams;
-  const pageParam = resolvedSearchParams.page;
-  const pageNum = typeof pageParam === "string" ? parseInt(pageParam, 10) : 1;
-  const page = await getCachedPage(slug.join("/"));
+  const slugKey = slug.join("/");
+  const page = await getCachedPage(slugKey);
 
   if (!page) {
     return {
-      title: "Page Not Found | LambdaIDX",
+      title: "Página no encontrada",
     };
   }
 
-  const titleSuffix = pageNum > 1 && !isNaN(pageNum) ? ` - Página ${pageNum}` : "";
-  const pageUrl = `${BASE_URL}${page.path}`;
-  const publishedTime = page.createdAt ? new Date(page.createdAt).toISOString() : undefined;
+  const breadcrumbs = await getCachedBreadcrumbs(page.path, page.id);
+  const canonicalPath = breadcrumbs.at(-1)?.href || `/index/${slugKey}`;
+  const pageUrl = page.canonicalUrl || `${BASE_URL}${canonicalPath}`;
+  const seoTitle = page.metaTitle?.trim() || page.title;
+  const seoDescription =
+    page.metaDescription?.trim() ||
+    page.excerpt?.trim() ||
+    `Explora ${page.title} en LambdaIDX.`;
+
+  const publishedSource = page.publishedAt || page.createdAt;
+  const publishedTime = publishedSource ? new Date(publishedSource).toISOString() : undefined;
   const modifiedTime = page.updatedAt ? new Date(page.updatedAt).toISOString() : undefined;
 
   const ogImageUrl = `${BASE_URL}/api/og?title=${encodeURIComponent(
-    page.title
-  )}&excerpt=${encodeURIComponent(page.excerpt || "")}&path=${encodeURIComponent(
-    page.path
+    seoTitle
+  )}&excerpt=${encodeURIComponent(seoDescription)}&path=${encodeURIComponent(
+    canonicalPath
   )}`;
 
   return {
-    title: `${page.title}${titleSuffix} | LambdaIDX`,
-    description: page.excerpt || `Read about ${page.title} on LambdaIDX knowledge platform.`,
+    title: seoTitle,
+    description: seoDescription,
     alternates: {
       canonical: pageUrl,
     },
     openGraph: {
-      title: `${page.title}${titleSuffix}`,
-      description: page.excerpt || `Explora ${page.title} en LambdaIDX.`,
+      title: seoTitle,
+      description: seoDescription,
       url: pageUrl,
       siteName: "LambdaIDX",
       type: "article",
@@ -69,14 +79,14 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
           url: ogImageUrl,
           width: 1200,
           height: 630,
-          alt: page.title,
+          alt: seoTitle,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: page.title,
-      description: page.excerpt || "",
+      title: seoTitle,
+      description: seoDescription,
       images: [ogImageUrl],
     },
   };
@@ -84,25 +94,32 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
 export default async function KnowledgePage({ params }: PageProps) {
   const { slug } = await params;
+  const slugKey = slug.join("/");
 
   // Fetch page data
-  const page = await getCachedPage(slug.join("/"));
+  const page = await getCachedPage(slugKey);
 
   if (!page) {
     notFound();
   }
 
-  // Fetch breadcrumbs based on the page path
-  const breadcrumbs = await PageService.getBreadcrumbs({ path: page.path, id: page.id });
-  const pageUrl = `${BASE_URL}${page.path}`;
-  const publishedTime = page.createdAt ? new Date(page.createdAt).toISOString() : undefined;
+  // Fetch breadcrumbs based on the page path (deduplicated with generateMetadata)
+  const breadcrumbs = await getCachedBreadcrumbs(page.path, page.id);
+  const canonicalPath = breadcrumbs.at(-1)?.href || `/index/${slugKey}`;
+  const pageUrl = page.canonicalUrl || `${BASE_URL}${canonicalPath}`;
+  const publishedSource = page.publishedAt || page.createdAt;
+  const publishedTime = publishedSource ? new Date(publishedSource).toISOString() : undefined;
   const modifiedTime = page.updatedAt ? new Date(page.updatedAt).toISOString() : undefined;
 
   // Generate Schema.org JSON-LD Structured Data
   const articleJsonLd = generateArticleJsonLd({
-    title: page.title,
-    description: page.excerpt || `Lectura e investigación de ${page.title} en LambdaIDX.`,
+    title: page.metaTitle?.trim() || page.title,
+    description:
+      page.metaDescription?.trim() ||
+      page.excerpt?.trim() ||
+      `Lectura e investigación de ${page.title} en LambdaIDX.`,
     url: pageUrl,
+    baseUrl: BASE_URL,
     datePublished: publishedTime,
     dateModified: modifiedTime,
   });
@@ -114,11 +131,11 @@ export default async function KnowledgePage({ params }: PageProps) {
       {/* Schema.org / JSON-LD Rich Snippets Scripts */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(articleJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
       />
 
       <Suspense fallback={<div className="min-h-screen animate-pulse bg-zinc-50/50 dark:bg-zinc-950/20" />}>

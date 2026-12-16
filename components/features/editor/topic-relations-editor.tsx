@@ -375,7 +375,7 @@ export function TopicRelationsEditor({
                 <div className="flex items-center gap-2 overflow-hidden">
                   <Globe className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                   <a
-                    href={res.url}
+                    href={/^https?:\/\//i.test(res.url) ? res.url : "#"}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-medium text-zinc-800 dark:text-zinc-200 hover:underline truncate"

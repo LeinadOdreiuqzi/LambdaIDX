@@ -2,6 +2,7 @@ interface GenerateArticleJsonLdProps {
   title: string;
   description: string;
   url: string;
+  baseUrl?: string;
   datePublished?: string;
   dateModified?: string;
   authorName?: string;
@@ -12,38 +13,55 @@ interface BreadcrumbItem {
   href: string;
 }
 
+const DEFAULT_BASE_URL =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "https://lambdaidx.dpdns.org");
+
+/**
+ * Safely serializes JSON-LD for embedding inside <script type="application/ld+json">,
+ * escaping `<` to prevent `</script>` breakout XSS.
+ */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export function generateArticleJsonLd({
   title,
   description,
   url,
+  baseUrl = DEFAULT_BASE_URL,
   datePublished,
   dateModified,
   authorName = "LambdaIDX Engineering",
 }: GenerateArticleJsonLdProps) {
+  const normalizedBaseUrl = baseUrl.replace(/\/+$/, "");
+
   return {
     "@context": "https://schema.org",
     "@type": "TechArticle",
     headline: title,
-    description: description,
+    description,
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": url,
     },
-    datePublished: datePublished || new Date().toISOString(),
-    dateModified: dateModified || new Date().toISOString(),
+    ...(datePublished ? { datePublished } : {}),
+    ...(dateModified ? { dateModified } : {}),
     inLanguage: "es",
     author: {
       "@type": "Organization",
       name: authorName,
-      url: "https://lambdaidx.com",
+      url: normalizedBaseUrl,
     },
     publisher: {
       "@type": "Organization",
       name: "LambdaIDX",
-      url: "https://lambdaidx.com",
+      url: normalizedBaseUrl,
       logo: {
         "@type": "ImageObject",
-        url: "https://lambdaidx.com/icon.svg",
+        url: `${normalizedBaseUrl}/icon.svg`,
       },
     },
   };

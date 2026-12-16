@@ -13,6 +13,10 @@ export interface PageContent {
   path: string;
   parentId?: string | null;
   status?: string;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  canonicalUrl?: string | null;
+  publishedAt?: Date | string | null;
   createdAt?: Date | string | null;
   updatedAt?: Date | string | null;
   relations?: { id: string; title: string; slug: string; href?: string; type: string; relationId?: string }[];

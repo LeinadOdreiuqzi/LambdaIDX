@@ -105,7 +105,11 @@ export async function PUT(
         );
       }
 
-      revalidatePath(`/index/${updated.slug}`);
+      if (updated.status === "PUBLISHED") {
+        const breadcrumbs = await PageService.getBreadcrumbs({ path: updated.path, id: updated.id });
+        const canonicalHref = breadcrumbs.at(-1)?.href || `/index/${updated.slug}`;
+        revalidatePath(canonicalHref);
+      }
 
       return NextResponse.json({
         success: true,
@@ -141,7 +145,14 @@ export async function PUT(
         );
       }
 
-      revalidatePath(`/index/${updated.slug}`);
+      if (updated.status === "PUBLISHED") {
+        const breadcrumbs = await PageService.getBreadcrumbs({ path: updated.path, id: updated.id });
+        const canonicalHref = breadcrumbs.at(-1)?.href || `/index/${updated.slug}`;
+        revalidatePath(canonicalHref);
+      }
+      if (validation.data.title) {
+        revalidatePath("/admin", "layout");
+      }
 
       return NextResponse.json({
         success: true,
@@ -200,7 +211,7 @@ export async function DELETE(
     }
 
     revalidatePath("/index");
-    revalidatePath("/", "layout");
+    revalidatePath("/admin", "layout");
 
     return NextResponse.json({
       success: true,

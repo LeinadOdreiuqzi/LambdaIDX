@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     }
 
     // 5. Verificar contraseña con hash criptográfico timing-safe
-    const isValid = verifyPassword(password, user.passwordHash);
+    const isValid = await verifyPassword(password, user.passwordHash);
     if (!isValid) {
       return NextResponse.json(
         { success: false, error: "Credenciales incorrectas" },

@@ -11,7 +11,9 @@ export class CacheService {
     page: (slugPath: string) => `page:slug:${slugPath.toLowerCase()}`,
     relations: (pageId: string) => `relations:page:${pageId}:published`,
     breadcrumbs: (path: string) => `breadcrumbs:path:${path}`,
-    hierarchy: () => `hierarchy:tree`,
+    hierarchy: () => `hierarchy:tree:public`,
+    hierarchyAdmin: () => `hierarchy:tree:admin`,
+    hierarchyBranch: (nodeId: string) => `hierarchy:tree:branch:${nodeId}`,
   };
 
   /**
@@ -122,19 +124,59 @@ export class CacheService {
   }
 
   /**
-   * Specific helper to invalidate all caches for a given page and its relations
+   * Granular cache invalidation for a page without nuking unrelated cached pages.
    */
-  static async invalidatePageCaches(pageId: string, slug?: string, path?: string): Promise<void> {
+  static async invalidatePageCaches(
+    pageId: string,
+    slug?: string,
+    path?: string,
+    options?: {
+      slugPath?: string;
+      affectsPublic?: boolean;
+      affectsHierarchy?: boolean;
+      affectsSubtree?: boolean;
+    }
+  ): Promise<void> {
+    const {
+      slugPath,
+      affectsPublic = true,
+      affectsHierarchy = true,
+      affectsSubtree = false,
+    } = options ?? {};
+
     try {
-      await Promise.all([
-        this.delPattern(`relations:page:${pageId}:*`),
-        slug ? this.del(this.keys.page(slug)) : Promise.resolve(),
-        path ? this.del(this.keys.breadcrumbs(path)) : Promise.resolve(),
-        this.del(this.keys.hierarchy()),
-        this.del("hierarchy:tree:full"),
-        this.delPattern("hierarchy:*"),
-        this.delPattern("page:slug:*"),
-      ]);
+      const tasks: Promise<boolean>[] = [];
+
+      if (affectsPublic) {
+        tasks.push(this.del(this.keys.relations(pageId)));
+        if (slugPath) {
+          tasks.push(this.del(this.keys.page(slugPath)));
+        }
+        if (slug) {
+          tasks.push(this.del(this.keys.page(slug)));
+          if (!slugPath) {
+            tasks.push(this.delPattern(`page:slug:*/${slug.toLowerCase()}`));
+          }
+        }
+        if (path) {
+          tasks.push(this.del(this.keys.breadcrumbs(path)));
+        }
+      }
+
+      if (affectsHierarchy) {
+        tasks.push(this.del(this.keys.hierarchyAdmin()));
+        if (affectsPublic) {
+          tasks.push(this.del(this.keys.hierarchy()));
+          tasks.push(this.delPattern("hierarchy:tree:branch:*"));
+        }
+      }
+
+      if (affectsSubtree && affectsPublic) {
+        tasks.push(this.delPattern("breadcrumbs:path:*"));
+        tasks.push(this.delPattern("page:slug:*"));
+      }
+
+      await Promise.all(tasks);
     } catch (error) {
       console.warn(`Error invalidating page caches for page [${pageId}]:`, error);
     }
