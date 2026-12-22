@@ -15,15 +15,17 @@ const redisSingleton = () => {
     enableOfflineQueue: false,
     keyPrefix: process.env.REDIS_KEY_PREFIX || "lambdaidx:",
     retryStrategy(times) {
-      if (times > 3) {
-        if (!hasLoggedRefusal && process.env.NODE_ENV !== "production") {
-          console.warn("⚠️ Redis no está activo localmente. Operando en modo directo a PostgreSQL.");
-          hasLoggedRefusal = true;
-        }
-        return null; // Detener reintentos automáticos para evitar spam en consola
+      if (times > 3 && !hasLoggedRefusal && process.env.NODE_ENV !== "production") {
+        console.warn("⚠️ Redis no está activo localmente. Reintentando en segundo plano (modo PostgreSQL activo).");
+        hasLoggedRefusal = true;
       }
-      return Math.min(times * 200, 1000);
+      // Bounded backoff so transient network blips recover automatically without permanently disabling Redis
+      return Math.min(times * 500, 15000);
     },
+  });
+
+  client.on("ready", () => {
+    hasLoggedRefusal = false;
   });
 
   client.on("error", (error: { code?: string; message?: string }) => {

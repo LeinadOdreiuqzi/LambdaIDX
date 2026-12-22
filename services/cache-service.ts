@@ -165,9 +165,11 @@ export class CacheService {
 
       if (affectsHierarchy) {
         tasks.push(this.del(this.keys.hierarchyAdmin()));
+        tasks.push(this.delPattern("hierarchy:tree:children:admin:*"));
         if (affectsPublic) {
           tasks.push(this.del(this.keys.hierarchy()));
           tasks.push(this.delPattern("hierarchy:tree:branch:*"));
+          tasks.push(this.delPattern("hierarchy:tree:children:public:*"));
         }
       }
 

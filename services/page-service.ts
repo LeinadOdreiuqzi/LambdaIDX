@@ -4,10 +4,17 @@ import { buildPublicPageHref } from "@/lib/page-paths";
 import { NavPage, PageContent, BreadcrumbItem } from "@/types";
 export type { PageContent, BreadcrumbItem };
 import { CacheService, RELATIONS_TTL } from "./cache-service";
+import { SearchService } from "./search-service";
 import { ImportTreeNodeInput } from "@/lib/validation";
 import { getMockPage, getMockBreadcrumbs, getMockHierarchy } from "./mocks/mock-pages";
 
 import crypto from "crypto";
+
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
 
 /**
  * Generates a clean, collision-resistant ID (e.g., "e8f3a9b2c1d4")
@@ -260,7 +267,7 @@ export class PageService {
         ],
       });
 
-      if (pages.length === 0) return this.getMockHierarchy();
+      if (pages.length === 0) return IS_PRODUCTION ? [] : this.getMockHierarchy();
 
       const pageMap: Record<string, NavPage> = {};
       const rootNodes: NavPage[] = [];
@@ -294,8 +301,65 @@ export class PageService {
 
       return rootNodes;
     } catch (error) {
-      console.warn("Prisma fetch failed, using mock data:", error);
-      return this.getMockHierarchy();
+      console.warn("Prisma fetch failed, falling back:", error);
+      return IS_PRODUCTION ? [] : this.getMockHierarchy();
+    }
+  }
+
+  /**
+   * Fetches only direct children of a given parentId (or root nodes when parentId is null).
+   * Designed for scalable lazy-loading of 5k-50k+ node trees using the (parentId, sortOrder) index.
+   */
+  static async getHierarchyChildren(
+    parentId: string | null,
+    includeAll = false
+  ): Promise<NavPage[]> {
+    try {
+      if (!process.env.DATABASE_URL) {
+        return [];
+      }
+
+      const scope = includeAll ? "admin" : "public";
+      const cacheKey = `hierarchy:tree:children:${scope}:${parentId ?? "root"}`;
+      const cached = await CacheService.get<NavPage[]>(cacheKey);
+      if (cached && Array.isArray(cached)) {
+        return cached;
+      }
+
+      const pages = await prisma.page.findMany({
+        where: {
+          parentId,
+          ...(includeAll ? {} : { status: "PUBLISHED" as const }),
+        },
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          parentId: true,
+          path: true,
+          depth: true,
+          sortOrder: true,
+          status: true,
+          _count: {
+            select: {
+              children: includeAll ? true : { where: { status: "PUBLISHED" } },
+            },
+          },
+        },
+        orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
+      });
+
+      const nodes: NavPage[] = pages.map(({ _count, ...page }) => ({
+        ...page,
+        children: [],
+        hasChildren: _count.children > 0,
+      }));
+
+      await CacheService.set(cacheKey, nodes, 300);
+      return nodes;
+    } catch (error) {
+      console.error(`Failed to fetch hierarchy children for [${parentId ?? "root"}]:`, error);
+      return [];
     }
   }
 
@@ -373,20 +437,19 @@ export class PageService {
         where: { slug: targetSlug, status: "PUBLISHED" },
       });
 
-      if (!page) {
-        page = await prisma.page.findFirst({
+      if (!page && normalizedTargetSlug !== targetSlug) {
+        page = await prisma.page.findUnique({
           where: {
+            slug: normalizedTargetSlug,
             status: "PUBLISHED",
-            slug: {
-              equals: normalizedTargetSlug,
-              mode: 'insensitive',
-            },
           },
         });
       }
 
       if (!page) {
-        return this.getMockPage(targetSlug) || this.getMockPage(normalizedTargetSlug);
+        return IS_PRODUCTION
+          ? null
+          : this.getMockPage(targetSlug) || this.getMockPage(normalizedTargetSlug);
       }
 
       const breadcrumbs = await this.getBreadcrumbs({ path: page.path, id: page.id });
@@ -426,19 +489,26 @@ export class PageService {
             return pageResult;
           }
         }
-        return this.getMockPage(targetSlug) || this.getMockPage(normalizedTargetSlug);
+        return IS_PRODUCTION
+          ? null
+          : this.getMockPage(targetSlug) || this.getMockPage(normalizedTargetSlug);
       }
 
       for (let i = 0; i < normalizedSlugs.length; i++) {
         if (normalizedBreadcrumbs[i].slug !== normalizedSlugs[i]) {
-          return this.getMockPage(targetSlug) || this.getMockPage(normalizedTargetSlug);
+          return IS_PRODUCTION
+            ? null
+            : this.getMockPage(targetSlug) || this.getMockPage(normalizedTargetSlug);
         }
       }
 
       await CacheService.set(cacheKey, pageResult);
       return pageResult;
     } catch (error) {
-      console.warn(`Database query failed for [${slugs.join("/")}], falling back to mock data:`, error);
+      console.warn(`Database query failed for [${slugs.join("/")}], falling back:`, error);
+      if (IS_PRODUCTION) {
+        return null;
+      }
       const targetSlug = slugs[slugs.length - 1];
       const normalizeSlug = (slug: string): string => {
         return decodeURIComponent(slug)
@@ -690,18 +760,6 @@ export class PageService {
       baseDepth = parent.depth + 1;
     }
 
-    const [existingPages, siblingMax] = await Promise.all([
-      prisma.page.findMany({ select: { slug: true } }),
-      prisma.page.aggregate({
-        where: { parentId: baseParentId },
-        _max: { sortOrder: true },
-      }),
-    ]);
-
-    const usedSlugs = new Set(existingPages.map((p) => p.slug));
-    const usedIds = new Set<string>();
-    const nextRootSortOrder = (siblingMax._max.sortOrder ?? -1) + 1;
-
     const toCleanSlug = (rawSlug: string | undefined, fallbackTitle: string): string => {
       const source = (rawSlug && rawSlug.trim()) || fallbackTitle;
       const normalized = source
@@ -715,6 +773,61 @@ export class PageService {
         .slice(0, 180);
       return normalized || "untitled";
     };
+
+    // Collect only incoming candidate base slugs instead of loading all 50k slugs into RAM
+    const candidateBaseSlugs = new Set<string>();
+    const collectBaseSlugs = (items: ImportTreeNodeInput[]) => {
+      for (const node of items) {
+        candidateBaseSlugs.add(toCleanSlug(node.slug, node.title));
+        if (node.children && node.children.length > 0) {
+          collectBaseSlugs(node.children);
+        }
+      }
+    };
+    collectBaseSlugs(nodes);
+
+    const candidateList = Array.from(candidateBaseSlugs);
+    const usedSlugs = new Set<string>();
+    const SLUG_QUERY_CHUNK = 500;
+
+    const [siblingMax] = await Promise.all([
+      prisma.page.aggregate({
+        where: { parentId: baseParentId },
+        _max: { sortOrder: true },
+      }),
+      (async () => {
+        const collidingBases: string[] = [];
+        for (let i = 0; i < candidateList.length; i += SLUG_QUERY_CHUNK) {
+          const chunk = candidateList.slice(i, i + SLUG_QUERY_CHUNK);
+          const matches = await prisma.page.findMany({
+            where: { slug: { in: chunk } },
+            select: { slug: true },
+          });
+          for (const m of matches) {
+            usedSlugs.add(m.slug);
+            collidingBases.push(m.slug);
+          }
+        }
+        // Only query numbered suffixes (base-1, base-2, ...) for slugs that actually collided
+        if (collidingBases.length > 0) {
+          for (let i = 0; i < collidingBases.length; i += 50) {
+            const chunk = collidingBases.slice(i, i + 50);
+            const suffixMatches = await prisma.page.findMany({
+              where: {
+                OR: chunk.map((base) => ({ slug: { startsWith: `${base}-` } })),
+              },
+              select: { slug: true },
+            });
+            for (const m of suffixMatches) {
+              usedSlugs.add(m.slug);
+            }
+          }
+        }
+      })(),
+    ]);
+
+    const usedIds = new Set<string>();
+    const nextRootSortOrder = (siblingMax._max.sortOrder ?? -1) + 1;
 
     const allocateUniqueSlug = (base: string): string => {
       let candidate = base;
@@ -801,23 +914,35 @@ export class PageService {
 
     walk(nodes, baseParentId, baseParentPath, baseDepth, 0, nextRootSortOrder);
 
-    // Insert level-by-level inside a single transaction so parent rows always exist before child FKs
-    await prisma.$transaction(async (tx) => {
-      const CHUNK_SIZE = 500;
-      for (const levelRecords of recordsByLevel) {
-        if (!levelRecords || levelRecords.length === 0) continue;
-        for (let i = 0; i < levelRecords.length; i += CHUNK_SIZE) {
-          await tx.page.createMany({
-            data: levelRecords.slice(i, i + CHUNK_SIZE),
-          });
+    // Insert level-by-level inside a single transaction with extended timeout for large trees
+    await prisma.$transaction(
+      async (tx) => {
+        const CHUNK_SIZE = 500;
+        for (const levelRecords of recordsByLevel) {
+          if (!levelRecords || levelRecords.length === 0) continue;
+          for (let i = 0; i < levelRecords.length; i += CHUNK_SIZE) {
+            await tx.page.createMany({
+              data: levelRecords.slice(i, i + CHUNK_SIZE),
+            });
+          }
         }
-      }
-    });
+      },
+      { timeout: 30000 }
+    );
+
+    const hasPublished = recordsByLevel.some((lvl) =>
+      lvl?.some((r) => r.status === "PUBLISHED")
+    );
 
     await Promise.all([
       CacheService.del(CacheService.keys.hierarchyAdmin()),
-      CacheService.del(CacheService.keys.hierarchy()),
-      CacheService.delPattern("hierarchy:tree:branch:*"),
+      ...(hasPublished
+        ? [
+            CacheService.del(CacheService.keys.hierarchy()),
+            CacheService.delPattern("hierarchy:tree:branch:*"),
+            SearchService.bumpCacheVersion(),
+          ]
+        : []),
     ]);
 
     return { importedCount: totalCount, rootIds };
@@ -849,10 +974,13 @@ export class PageService {
       });
 
       if (page.status === "PUBLISHED") {
-        await CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
-          affectsPublic: true,
-          affectsHierarchy: false,
-        });
+        await Promise.all([
+          CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
+            affectsPublic: true,
+            affectsHierarchy: false,
+          }),
+          SearchService.syncPage(page),
+        ]);
       }
 
       return {
@@ -889,10 +1017,13 @@ export class PageService {
         },
       });
 
-      await CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
-        affectsPublic: true,
-        affectsHierarchy: true,
-      });
+      await Promise.all([
+        CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
+          affectsPublic: true,
+          affectsHierarchy: true,
+        }),
+        SearchService.syncPage(page),
+      ]);
 
       return {
         id: page.id,
@@ -940,10 +1071,13 @@ export class PageService {
         },
       });
 
-      await CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
-        affectsPublic: page.status === "PUBLISHED",
-        affectsHierarchy: Boolean(data.title),
-      });
+      await Promise.all([
+        CacheService.invalidatePageCaches(page.id, page.slug, page.path, {
+          affectsPublic: page.status === "PUBLISHED",
+          affectsHierarchy: Boolean(data.title),
+        }),
+        ...(page.status === "PUBLISHED" ? [SearchService.syncPage(page)] : []),
+      ]);
 
       return {
         id: page.id,
@@ -975,55 +1109,62 @@ export class PageService {
       let deletedPath: string | undefined;
       let hasDescendants = false;
 
-      await prisma.$transaction(async (tx) => {
-        const page = await tx.page.findUnique({
-          where: { id },
-          select: {
-            id: true,
-            slug: true,
-            path: true,
-            depth: true,
-            status: true,
-          },
-        });
+      await prisma.$transaction(
+        async (tx) => {
+          const page = await tx.page.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              slug: true,
+              path: true,
+              depth: true,
+              status: true,
+            },
+          });
 
-        if (!page) {
-          throw new Error("Page not found");
-        }
+          if (!page) {
+            throw new Error("Page not found");
+          }
 
-        deletedStatus = page.status;
-        deletedSlug = page.slug;
-        deletedPath = page.path;
+          deletedStatus = page.status;
+          deletedSlug = page.slug;
+          deletedPath = page.path;
 
-        const descendantPathPrefix = `${page.path}/`;
-        const depthReduction = page.depth + 1;
-        const pattern = `${descendantPathPrefix}%`;
+          const descendantPathPrefix = `${page.path}/`;
+          const prefixStartPos = descendantPathPrefix.length + 1;
+          const depthReduction = page.depth + 1;
+          const pattern = `${escapeLikePattern(descendantPathPrefix)}%`;
 
-        // Promote direct children to root level and repair descendant subtree using safe parameterized execution
-        const updatedCount = await tx.$executeRaw`
-          UPDATE "Page"
-          SET
-            path = REPLACE(path, ${descendantPathPrefix}, ''),
-            depth = depth - ${depthReduction}
-          WHERE path LIKE ${pattern}
-        `;
-        hasDescendants = Number(updatedCount) > 0;
+          // Promote direct children to root level using prefix-only SUBSTRING (never corrupts mid-path segments)
+          const updatedCount = await tx.$executeRaw`
+            UPDATE "Page"
+            SET
+              path = SUBSTRING(path FROM ${prefixStartPos}),
+              depth = depth - ${depthReduction}
+            WHERE path LIKE ${pattern} ESCAPE '\'
+          `;
+          hasDescendants = Number(updatedCount) > 0;
 
-        await tx.page.updateMany({
-          where: { parentId: id },
-          data: { parentId: null },
-        });
+          await tx.page.updateMany({
+            where: { parentId: id },
+            data: { parentId: null },
+          });
 
-        await tx.page.delete({
-          where: { id },
-        });
-      });
+          await tx.page.delete({
+            where: { id },
+          });
+        },
+        { timeout: 30000 }
+      );
 
-      await CacheService.invalidatePageCaches(id, deletedSlug, deletedPath, {
-        affectsPublic: deletedStatus === "PUBLISHED" || hasDescendants,
-        affectsHierarchy: true,
-        affectsSubtree: hasDescendants,
-      });
+      await Promise.all([
+        CacheService.invalidatePageCaches(id, deletedSlug, deletedPath, {
+          affectsPublic: deletedStatus === "PUBLISHED" || hasDescendants,
+          affectsHierarchy: true,
+          affectsSubtree: hasDescendants,
+        }),
+        ...(deletedStatus === "PUBLISHED" ? [SearchService.removePage(id)] : []),
+      ]);
 
       return true;
     } catch (error) {
@@ -1046,85 +1187,90 @@ export class PageService {
         throw new Error("Database not configured");
       }
 
-      const res = await prisma.$transaction(async (tx) => {
-        const page = await tx.page.findUnique({
-          where: { id },
-          select: { id: true, path: true, depth: true, parentId: true }
-        });
-
-        if (!page) {
-          return null;
-        }
-
-        const parentId = data.parentId !== undefined ? data.parentId : page.parentId;
-        let newPath = id;
-        let newDepth = 0;
-
-        if (parentId) {
-          if (parentId === id) {
-            throw new Error("A page cannot be its own parent.");
-          }
-
-          const parent = await tx.page.findUnique({
-            where: { id: parentId },
-            select: { path: true, depth: true }
+      const res = await prisma.$transaction(
+        async (tx) => {
+          const page = await tx.page.findUnique({
+            where: { id },
+            select: { id: true, path: true, depth: true, parentId: true }
           });
 
-          if (parent) {
-            // Safeguard: Check if the new parent is a descendant of this page
-            if (page.path && parent.path.startsWith(`${page.path}/`)) {
-              throw new Error("A page cannot be moved under one of its own subpages/descendants.");
+          if (!page) {
+            return null;
+          }
+
+          const parentId = data.parentId !== undefined ? data.parentId : page.parentId;
+          let newPath = id;
+          let newDepth = 0;
+
+          if (parentId) {
+            if (parentId === id) {
+              throw new Error("A page cannot be its own parent.");
             }
 
-            newPath = parent.path ? `${parent.path}/${id}` : id;
-            newDepth = parent.depth + 1;
+            const parent = await tx.page.findUnique({
+              where: { id: parentId },
+              select: { path: true, depth: true }
+            });
+
+            if (parent) {
+              // Safeguard: Check if the new parent is a descendant of this page
+              if (page.path && parent.path.startsWith(`${page.path}/`)) {
+                throw new Error("A page cannot be moved under one of its own subpages/descendants.");
+              }
+
+              newPath = parent.path ? `${parent.path}/${id}` : id;
+              newDepth = parent.depth + 1;
+            }
           }
-        }
 
-        // If the parent has changed, we must recursively update all descendants' paths and depths
-        if (parentId !== page.parentId && page.path) {
-          const oldPathPrefix = `${page.path}/`;
-          const newPathPrefix = `${newPath}/`;
-          const depthDiff = newDepth - page.depth;
+          // If the parent has changed, update all descendants using prefix-only SUBSTRING + escaped LIKE
+          if (parentId !== page.parentId && page.path) {
+            const oldPathPrefix = `${page.path}/`;
+            const newPathPrefix = `${newPath}/`;
+            const prefixStartPos = oldPathPrefix.length + 1;
+            const depthDiff = newDepth - page.depth;
 
-          // Perform a fast batch update on all descendants using safe parameterized raw SQL execution
-          const oldPattern = `${oldPathPrefix}%`;
-          await tx.$executeRaw`
-            UPDATE "Page"
-            SET 
-              path = REPLACE(path, ${oldPathPrefix}, ${newPathPrefix}),
-              depth = depth + ${depthDiff}
-            WHERE path LIKE ${oldPattern}
-          `;
-        }
+            const oldPattern = `${escapeLikePattern(oldPathPrefix)}%`;
+            await tx.$executeRaw`
+              UPDATE "Page"
+              SET
+                path = ${newPathPrefix} || SUBSTRING(path FROM ${prefixStartPos}),
+                depth = depth + ${depthDiff}
+              WHERE path LIKE ${oldPattern} ESCAPE '\'
+            `;
+          }
 
-        // Update the target page itself
-        const updatedPage = await tx.page.update({
-          where: { id },
-          data: {
-            parentId,
-            path: newPath,
-            depth: newDepth,
-            sortOrder: data.sortOrder !== undefined ? data.sortOrder : undefined,
-          },
-        });
+          // Update the target page itself
+          const updatedPage = await tx.page.update({
+            where: { id },
+            data: {
+              parentId,
+              path: newPath,
+              depth: newDepth,
+              sortOrder: data.sortOrder !== undefined ? data.sortOrder : undefined,
+            },
+          });
 
-        return {
-          id: updatedPage.id,
-          title: updatedPage.title,
-          slug: updatedPage.slug,
-          contentJson: updatedPage.contentJson,
-          excerpt: updatedPage.excerpt,
-          path: updatedPage.path,
-          parentId: updatedPage.parentId,
-          status: updatedPage.status,
-        };
-      });
+          return {
+            id: updatedPage.id,
+            title: updatedPage.title,
+            slug: updatedPage.slug,
+            contentJson: updatedPage.contentJson,
+            excerpt: updatedPage.excerpt,
+            path: updatedPage.path,
+            parentId: updatedPage.parentId,
+            status: updatedPage.status,
+          };
+        },
+        { timeout: 30000 }
+      );
 
       if (res) {
-        await CacheService.del(CacheService.keys.hierarchy());
-        await CacheService.delPattern("page:slug:*");
-        await CacheService.delPattern("breadcrumbs:path:*");
+        await CacheService.invalidatePageCaches(res.id, res.slug, res.path, {
+          affectsPublic: true,
+          affectsHierarchy: true,
+          affectsSubtree: true,
+        });
       }
 
       return res;
@@ -1207,24 +1353,45 @@ export class PageService {
         }),
       ]);
 
-      const mappedRelations = await Promise.all(
-        relations.map(async (r) => {
-          const crumbs = await this.getBreadcrumbs({ path: r.target.path, id: r.target.id });
-          const fullHref =
-            crumbs.length > 0
-              ? crumbs[crumbs.length - 1].href
-              : buildPublicPageHref([r.target.slug]);
+      // Resolve all relation ancestor slugs in 1 single query (eliminates N+1 getBreadcrumbs loop)
+      const allAncestorIds = new Set<string>();
+      for (const r of relations) {
+        const segs = (r.target.path || r.target.id).split("/").filter(Boolean);
+        for (const seg of segs) {
+          allAncestorIds.add(seg);
+        }
+      }
 
-          return {
-            id: r.target.id,
-            title: r.target.title,
-            slug: r.target.slug,
-            type: r.type,
-            relationId: r.id,
-            href: fullHref,
-          };
-        })
-      );
+      const ancestorSlugMap = new Map<string, string>();
+      if (allAncestorIds.size > 0) {
+        const ancestors = await prisma.page.findMany({
+          where: { id: { in: Array.from(allAncestorIds) } },
+          select: { id: true, slug: true },
+        });
+        for (const a of ancestors) {
+          ancestorSlugMap.set(a.id, a.slug);
+        }
+      }
+
+      const mappedRelations = relations.map((r) => {
+        const segs = (r.target.path || r.target.id).split("/").filter(Boolean);
+        const slugTrail = segs
+          .map((segId) => ancestorSlugMap.get(segId))
+          .filter((s): s is string => Boolean(s));
+        const fullHref =
+          slugTrail.length > 0
+            ? buildPublicPageHref(slugTrail)
+            : buildPublicPageHref([r.target.slug]);
+
+        return {
+          id: r.target.id,
+          title: r.target.title,
+          slug: r.target.slug,
+          type: r.type,
+          relationId: r.id,
+          href: fullHref,
+        };
+      });
 
       const result = {
         relations: mappedRelations,

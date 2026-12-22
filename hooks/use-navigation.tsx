@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from "react";
 
 interface NavigationContextType {
   isSidebarOpen: boolean;
@@ -121,10 +121,10 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     });
   }, [saveExpandedNodesDebounced]);
 
-  return (
-    <NavigationContext.Provider value={{ 
-      isSidebarOpen, 
-      setIsSidebarOpen, 
+  const contextValue = useMemo(
+    () => ({
+      isSidebarOpen,
+      setIsSidebarOpen,
       toggleSidebar,
       isRightSidebarOpen,
       setIsRightSidebarOpen,
@@ -135,7 +135,22 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       expandedNodes,
       toggleNode,
       expandNodes,
-    }}>
+    }),
+    [
+      isSidebarOpen,
+      toggleSidebar,
+      isRightSidebarOpen,
+      toggleRightSidebar,
+      isCommandPaletteOpen,
+      toggleCommandPalette,
+      expandedNodes,
+      toggleNode,
+      expandNodes,
+    ]
+  );
+
+  return (
+    <NavigationContext.Provider value={contextValue}>
       {children}
     </NavigationContext.Provider>
   );

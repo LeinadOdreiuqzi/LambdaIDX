@@ -149,6 +149,8 @@ export const ImportTreeDialog = React.forwardRef<
   const [rawJson, setRawJson] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [parentId, setParentId] = useState<string>("");
+  const [parentSearch, setParentSearch] = useState<string>("");
+  const [isParentDropdownOpen, setIsParentDropdownOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -160,6 +162,8 @@ export const ImportTreeDialog = React.forwardRef<
   React.useImperativeHandle(ref, () => ({
     openImportDialog: (defaultParentId = "") => {
       setParentId(defaultParentId);
+      setParentSearch("");
+      setIsParentDropdownOpen(false);
       setRawJson("");
       setFileName(null);
       setInputMode("file");
@@ -167,7 +171,24 @@ export const ImportTreeDialog = React.forwardRef<
     },
   }));
 
-  const parentOptions = useMemo(() => flattenTreeOptions(tree), [tree]);
+  const parentOptions = useMemo(
+    () => (isOpen ? flattenTreeOptions(tree) : []),
+    [tree, isOpen]
+  );
+
+  const selectedParentLabel = useMemo(() => {
+    if (!parentId) return "Raíz (Tema principal)";
+    const found = parentOptions.find((opt) => opt.id === parentId);
+    return found ? found.label.trim() : parentId;
+  }, [parentId, parentOptions]);
+
+  const filteredParentOptions = useMemo(() => {
+    const q = parentSearch.trim().toLowerCase();
+    const matches = q
+      ? parentOptions.filter((opt) => opt.label.toLowerCase().includes(q))
+      : parentOptions;
+    return matches.slice(0, 50);
+  }, [parentOptions, parentSearch]);
 
   const { summary, error: parseError } = useMemo(
     () => parseAndValidateTreeJson(rawJson),
@@ -365,24 +386,71 @@ export const ImportTreeDialog = React.forwardRef<
             </div>
           )}
 
-          {/* Target Parent Node */}
-          <div>
+          {/* Target Parent Node (Searchable Combobox, capped at 50 visible items) */}
+          <div className="relative">
             <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
               Ubicación destino en el árbol
             </label>
-            <select
-              value={parentId}
-              onChange={(e) => setParentId(e.target.value)}
+            <input
+              type="text"
+              value={isParentDropdownOpen ? parentSearch : selectedParentLabel}
+              onFocus={() => {
+                setParentSearch("");
+                setIsParentDropdownOpen(true);
+              }}
+              onBlur={() => {
+                setTimeout(() => setIsParentDropdownOpen(false), 150);
+              }}
+              onChange={(e) => {
+                setParentSearch(e.target.value);
+                setIsParentDropdownOpen(true);
+              }}
+              placeholder="Buscar nodo destino o dejar en Raíz..."
               disabled={isSubmitting}
               className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:outline-hidden focus:ring-2 focus:ring-black dark:focus:ring-white text-sm text-zinc-900 dark:text-white"
-            >
-              <option value="">Raíz (Tema principal)</option>
-              {parentOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            />
+            {isParentDropdownOpen && (
+              <div className="absolute left-0 right-0 top-full mt-1 z-50 max-h-52 overflow-y-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl py-1">
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setParentId("");
+                    setParentSearch("");
+                    setIsParentDropdownOpen(false);
+                  }}
+                  className={cn(
+                    "w-full px-3 py-1.5 text-left text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors",
+                    !parentId ? "font-semibold text-black dark:text-white" : "text-zinc-600 dark:text-zinc-300"
+                  )}
+                >
+                  Raíz (Tema principal)
+                </button>
+                {filteredParentOptions.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setParentId(opt.id);
+                      setParentSearch("");
+                      setIsParentDropdownOpen(false);
+                    }}
+                    className={cn(
+                      "w-full px-3 py-1.5 text-left text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors truncate",
+                      parentId === opt.id ? "font-semibold text-black dark:text-white" : "text-zinc-700 dark:text-zinc-300"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+                {filteredParentOptions.length === 0 && (
+                  <p className="px-3 py-2 text-xs text-zinc-400 italic">
+                    Sin coincidencias en el árbol
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Validation / Preview Box */}

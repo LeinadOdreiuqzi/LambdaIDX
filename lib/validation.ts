@@ -27,7 +27,7 @@ export const updatePageMetadataSchema = z.object({
 });
 
 export const updatePageHierarchySchema = z.object({
-  parentId: z.string().min(1).max(50).optional(),
+  parentId: z.string().min(1).max(50).nullable().optional(),
   sortOrder: z.number().int("Sort order must be an integer").min(0, "Sort order must be non-negative").optional(),
 });
 

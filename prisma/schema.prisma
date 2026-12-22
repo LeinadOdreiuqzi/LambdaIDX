@@ -143,9 +143,10 @@ model Page {
   history          UserHistory[]
 
   @@index([parentId])
+  @@index([parentId, sortOrder])
   @@index([path])
   @@index([status])
-  @@index([slug])
+  @@index([status, depth, sortOrder])
   @@index([depth])
   @@index([views])
 }
@@ -189,6 +190,7 @@ model PageResource {
   createdAt    DateTime @default(now())
 
   @@index([pageId])
+  @@index([pageId, createdAt])
 }
 
 // ======================================================
@@ -230,6 +232,7 @@ model PageRevision {
   createdAt    DateTime @default(now())
 
   @@index([pageId])
+  @@index([pageId, createdAt])
 }
 
 // ======================================================
@@ -274,4 +277,5 @@ model SearchLog {
   createdAt   DateTime @default(now())
 
   @@index([query])
+  @@index([createdAt])
 }

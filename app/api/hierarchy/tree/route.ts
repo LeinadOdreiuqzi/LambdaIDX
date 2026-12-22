@@ -6,6 +6,34 @@ import { NavPage } from "@/types";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
+    const rawParentId = searchParams.get("parentId")?.trim() || null;
+
+    // Lazy-loading mode: return only direct children of parentId (or root nodes when parentId="root")
+    if (rawParentId !== null) {
+      if (rawParentId.length > 128) {
+        return NextResponse.json(
+          { success: false, error: "Invalid parentId parameter" },
+          { status: 400 }
+        );
+      }
+
+      const targetParentId = rawParentId === "root" || rawParentId === "" ? null : rawParentId;
+      const children = await PageService.getHierarchyChildren(targetParentId, false);
+
+      return NextResponse.json(
+        {
+          success: true,
+          source: "lazy",
+          tree: children,
+        },
+        {
+          headers: {
+            "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          },
+        }
+      );
+    }
+
     const rawNodeId = searchParams.get("nodeId")?.trim() || null;
     const isSpecificBranch = Boolean(rawNodeId && rawNodeId !== "all");
 

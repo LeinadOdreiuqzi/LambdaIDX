@@ -104,24 +104,6 @@ export class SearchService {
       throw new Error("DATABASE_URL is required to reindex published pages.");
     }
 
-    const pages = await prisma.page.findMany({
-      where: { status: PageStatus.PUBLISHED },
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        path: true,
-        excerpt: true,
-        contentJson: true,
-        depth: true,
-        updatedAt: true,
-        publishedAt: true,
-      },
-      orderBy: [{ depth: "asc" }, { sortOrder: "asc" }],
-    });
-
-    const documents = pages.map((page) => this.toSearchDocument(page));
-
     await index.updateSearchableAttributes(["title", "excerpt", "content"]).waitTask();
     await index.updateDisplayedAttributes([
       "id",
@@ -135,15 +117,107 @@ export class SearchService {
     ]).waitTask();
     await index.updateFilterableAttributes(["depth"]).waitTask();
     await index.updateSortableAttributes(["updatedAt", "publishedAt", "depth"]).waitTask();
-    await index.addDocuments(documents, { primaryKey: "id" }).waitTask();
+
+    const BATCH_SIZE = 500;
+    let cursorId: string | undefined;
+    let indexedCount = 0;
+
+    while (true) {
+      const batch = await prisma.page.findMany({
+        where: { status: PageStatus.PUBLISHED },
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          path: true,
+          excerpt: true,
+          searchVector: true,
+          contentJson: true,
+          depth: true,
+          updatedAt: true,
+          publishedAt: true,
+        },
+        orderBy: { id: "asc" },
+        take: BATCH_SIZE,
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+      });
+
+      if (batch.length === 0) break;
+
+      const documents = batch.map((page) => this.toSearchDocument(page));
+      await index.addDocuments(documents, { primaryKey: "id" });
+
+      indexedCount += batch.length;
+      cursorId = batch[batch.length - 1].id;
+
+      if (batch.length < BATCH_SIZE) break;
+    }
 
     const cacheVersion = await this.bumpCacheVersion();
 
     return {
       index: PAGE_SEARCH_INDEX,
-      indexedCount: documents.length,
+      indexedCount,
       cacheVersion,
     };
+  }
+
+  /**
+   * Incrementally upserts or removes a single page in Meilisearch and bumps search cache version.
+   */
+  static async syncPage(page: {
+    id: string;
+    title: string;
+    slug: string;
+    path: string;
+    excerpt?: string | null;
+    searchVector?: string | null;
+    contentJson?: unknown;
+    depth?: number;
+    status?: string;
+    updatedAt?: Date;
+    publishedAt?: Date | null;
+  }): Promise<void> {
+    try {
+      const index = getPagesSearchIndex();
+      if (index) {
+        if (page.status === PageStatus.PUBLISHED) {
+          const doc = this.toSearchDocument({
+            id: page.id,
+            title: page.title,
+            slug: page.slug,
+            path: page.path,
+            excerpt: page.excerpt ?? null,
+            searchVector: page.searchVector ?? null,
+            contentJson: page.contentJson,
+            depth: page.depth ?? 0,
+            updatedAt: page.updatedAt ?? new Date(),
+            publishedAt: page.publishedAt ?? null,
+          });
+          await index.addDocuments([doc], { primaryKey: "id" });
+        } else {
+          await index.deleteDocument(page.id);
+        }
+      }
+      await this.bumpCacheVersion();
+    } catch (error) {
+      console.warn(`SearchService.syncPage warning for [${page.id}]:`, error);
+    }
+  }
+
+  /**
+   * Removes a deleted page from Meilisearch and bumps search cache version.
+   */
+  static async removePage(pageId: string): Promise<void> {
+    try {
+      const index = getPagesSearchIndex();
+      if (index) {
+        await index.deleteDocument(pageId);
+      }
+      await this.bumpCacheVersion();
+    } catch (error) {
+      console.warn(`SearchService.removePage warning for [${pageId}]:`, error);
+    }
   }
 
   private static async searchWithMeilisearch(query: string, limit: number): Promise<SearchResult> {
@@ -190,7 +264,7 @@ export class SearchService {
       const prefixQuery = `${cleanQuery}%`;
       const containsQuery = `%${cleanQuery}%`;
 
-      // High-performance PostgreSQL Full-Text Search using tsvector + websearch_to_tsquery + ts_rank_cd ranking
+      // High-performance PostgreSQL Full-Text Search (no heavy contentJson fetched)
       const rawPages = await prisma.$queryRaw<
         Array<{
           id: string;
@@ -198,13 +272,12 @@ export class SearchService {
           slug: string;
           path: string;
           excerpt: string | null;
-          contentJson: unknown;
           depth: number;
           updatedAt: Date;
           publishedAt: Date | null;
         }>
       >`
-        SELECT id, title, slug, path, excerpt, "contentJson", depth, "updatedAt", "publishedAt",
+        SELECT id, title, slug, path, excerpt, depth, "updatedAt", "publishedAt",
                ts_rank_cd(
                  to_tsvector('spanish', coalesce(title, '') || ' ' || coalesce(excerpt, '') || ' ' || coalesce("searchVector", '')),
                  websearch_to_tsquery('spanish', ${cleanQuery})
@@ -256,7 +329,6 @@ export class SearchService {
           slug: true,
           path: true,
           excerpt: true,
-          contentJson: true,
           depth: true,
           updatedAt: true,
           publishedAt: true,
@@ -285,7 +357,8 @@ export class SearchService {
     slug: string;
     path: string;
     excerpt: string | null;
-    contentJson: unknown;
+    searchVector?: string | null;
+    contentJson?: unknown;
     depth: number;
     updatedAt: Date;
     publishedAt: Date | null;
@@ -296,7 +369,7 @@ export class SearchService {
       slug: page.slug,
       path: page.path,
       excerpt: page.excerpt || "",
-      content: extractPlainText(page.contentJson),
+      content: page.searchVector || (page.contentJson ? extractPlainText(page.contentJson) : ""),
       depth: page.depth,
       updatedAt: page.updatedAt.toISOString(),
       publishedAt: page.publishedAt?.toISOString() ?? null,
@@ -319,7 +392,7 @@ export class SearchService {
     return "1";
   }
 
-  private static async bumpCacheVersion() {
+  static async bumpCacheVersion() {
     const redis = await getRedisClient();
 
     if (!redis) {
