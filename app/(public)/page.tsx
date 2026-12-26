@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, Layers, Cpu, Globe, Activity, Code, Target } from "lucide-react";
-import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import { PublicFooter } from "@/components/shared/public-footer";
 import { IndustrialBrutalistMission } from "@/components/features/landing/industrial-brutalist-mission";
@@ -32,11 +31,8 @@ export default function Home() {
       <main className="relative z-10">
         {/* HERO SECTION */}
         <section className="px-6 pt-32 pb-20 md:pt-52 md:pb-32 max-w-7xl mx-auto flex flex-col items-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="flex flex-col items-center text-center"
+          <div
+            className="flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-4 duration-700"
           >
             <h1 className="text-6xl md:text-9xl font-black uppercase tracking-tight leading-none md:leading-[0.95] mb-12">
               Knowledge<br />
@@ -65,7 +61,7 @@ export default function Home() {
                 Gestión Central
               </Link>
             </div>
-          </motion.div>
+          </div>
 
           {/* Visual Knowledge Graph Hook */}
           <InteractiveKnowledgeGraph />

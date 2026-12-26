@@ -8,7 +8,7 @@ import { MobileNav } from "@/components/features/navigation/mobile-nav";
 import { CommandPalette } from "@/components/shared/command-palette";
 import { IndustrialOverlay } from "@/components/shared/industrial-overlay";
 import { NavPage } from "@/types";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ViewVerticalIcon } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 import { FavoritesProvider } from "@/hooks/use-favorites";
@@ -70,21 +70,14 @@ function InnerAdminLayout({ children, tree }: AdminClientLayoutProps) {
             isEditorRoute ? "px-3 pb-4 md:px-4 md:pt-0" : "p-8"
           )}
         >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className={cn(
-                "w-full",
-                isEditorRoute ? "min-h-full" : "mx-auto max-w-7xl"
-              )}
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          <div
+            className={cn(
+              "w-full",
+              isEditorRoute ? "min-h-full" : "mx-auto max-w-7xl"
+            )}
+          >
+            {children}
+          </div>
         </div>
       </main>
 

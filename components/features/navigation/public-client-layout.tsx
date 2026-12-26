@@ -8,7 +8,7 @@ import { MobileNav } from "@/components/features/navigation/mobile-nav";
 import { CommandPalette } from "@/components/shared/command-palette";
 import { IndustrialOverlay } from "@/components/shared/industrial-overlay";
 import { NavPage } from "@/types";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ViewVerticalIcon } from "@radix-ui/react-icons";
 
 import { FavoritesProvider, useFavorites } from "@/hooks/use-favorites";
@@ -165,18 +165,9 @@ function InnerPublicLayout({ children, tree }: PublicClientLayoutProps) {
         )}
 
         <div className="flex-1 pt-16 md:pt-0 flex flex-col justify-between">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15, ease: "linear" }}
-              className="w-full flex-1"
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          <div className="w-full flex-1">
+            {children}
+          </div>
 
           {pathname !== "/" && <PublicFooter />}
         </div>
