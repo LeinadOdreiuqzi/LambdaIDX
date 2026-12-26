@@ -12,9 +12,9 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: ["/", "/index/", "/index/*"],
-        disallow: ["/admin/", "/admin/*", "/api/", "/api/*"],
+        disallow: ["/admin/", "/admin/*", "/api/", "/api/*", "/login"],
       },
     ],
-    sitemap: `${BASE_URL}/sitemap.xml`,
+    sitemap: `${BASE_URL.replace(/\/+$/, "")}/sitemap/0.xml`,
   };
 }

@@ -51,12 +51,6 @@ export default async function sitemap({
             changeFrequency: "daily",
             priority: 1.0,
           },
-          {
-            url: `${BASE_URL}/login`,
-            lastModified: new Date(),
-            changeFrequency: "monthly",
-            priority: 0.2,
-          },
         ]
       : [];
 
@@ -70,6 +64,7 @@ export default async function sitemap({
         status: PageStatus.PUBLISHED,
       },
       select: {
+        id: true,
         slug: true,
         path: true,
         depth: true,
@@ -77,12 +72,30 @@ export default async function sitemap({
         updatedAt: true,
         createdAt: true,
       },
-      orderBy: {
-        depth: "asc",
-      },
+      orderBy: [{ depth: "asc" }, { id: "asc" }],
       skip: pageIndex * SITEMAP_ITEMS_PER_PAGE,
       take: SITEMAP_ITEMS_PER_PAGE,
     });
+
+    // Resolve all ancestor slugs in a single batch query to emit real nested canonical URLs
+    const allAncestorIds = new Set<string>();
+    for (const page of publishedPages) {
+      const segs = (page.path || page.id).split("/").filter(Boolean);
+      for (const seg of segs) {
+        allAncestorIds.add(seg);
+      }
+    }
+
+    const slugById = new Map<string, string>();
+    if (allAncestorIds.size > 0) {
+      const ancestors = await prisma.page.findMany({
+        where: { id: { in: Array.from(allAncestorIds) } },
+        select: { id: true, slug: true },
+      });
+      for (const a of ancestors) {
+        slugById.set(a.id, a.slug);
+      }
+    }
 
     const dynamicRoutes: MetadataRoute.Sitemap = publishedPages.map((page) => {
       let priority = 0.7;
@@ -94,9 +107,13 @@ export default async function sitemap({
         priority = Math.min(1.0, priority + 0.1);
       }
 
-      const pageUrl = page.path.startsWith("/index/")
-        ? `${BASE_URL}${page.path}`
-        : `${BASE_URL}/index/${page.slug}`;
+      const segs = (page.path || page.id).split("/").filter(Boolean);
+      const slugTrail = segs
+        .map((segId) => slugById.get(segId))
+        .filter((s): s is string => Boolean(s));
+      const nestedPath =
+        slugTrail.length > 0 ? `/index/${slugTrail.join("/")}` : `/index/${page.slug}`;
+      const pageUrl = `${BASE_URL.replace(/\/+$/, "")}${nestedPath}`;
 
       return {
         url: pageUrl,

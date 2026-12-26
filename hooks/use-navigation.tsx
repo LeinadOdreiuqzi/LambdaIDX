@@ -31,7 +31,9 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(() => {
       try {
-        localStorage.setItem("lambdaidx-expanded-nodes", JSON.stringify(Array.from(nodesSet)));
+        // Cap persisted node IDs to prevent unbounded localStorage growth across thousands of pages
+        const cappedIds = Array.from(nodesSet).slice(-500);
+        localStorage.setItem("lambdaidx-expanded-nodes", JSON.stringify(cappedIds));
       } catch (e) {
         console.error("Failed to save expanded nodes", e);
       }

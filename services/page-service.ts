@@ -89,7 +89,8 @@ function renderNode(node: TipTapNode): string {
     case "paragraph":
       return `<p>${renderContent(node.content)}</p>`;
     case "heading": {
-      const level = (node.attrs?.level as number) || 1;
+      const rawLevel = Number(node.attrs?.level);
+      const level = Number.isInteger(rawLevel) ? Math.min(6, Math.max(1, rawLevel)) : 2;
       return `<h${level} id="${slugify(renderPlainText(node.content))}">${renderContent(node.content)}</h${level}>`;
     }
     case "bulletList":
@@ -138,15 +139,20 @@ function renderNode(node: TipTapNode): string {
       const src = sanitizeUrl(node.attrs?.src);
       const alt = (node.attrs?.alt as string) || "";
       const title = (node.attrs?.title as string) || "";
-      const width = (node.attrs?.width as string) || "100%";
+      const rawWidth = typeof node.attrs?.width === "string" ? node.attrs.width.trim() : "100%";
+      const safeWidth =
+        rawWidth === "auto" || /^\d+(\.\d+)?(px|%|rem|em|vw)$/.test(rawWidth)
+          ? rawWidth
+          : "100%";
       const align = (node.attrs?.align as string) || "center";
-      const layout = normalizeImageLayout(node.attrs?.layout, align);
-      const figureStyle = ` style="--image-width: ${escapeHtml(width)};"`;
-      const imageStyle = layout === "block-center" ? ` style="width: ${escapeHtml(width)};"` : "";
+      const safeAlign = align === "left" || align === "right" ? align : "center";
+      const layout = normalizeImageLayout(node.attrs?.layout, safeAlign);
+      const figureStyle = ` style="--image-width: ${safeWidth};"`;
+      const imageStyle = layout === "block-center" ? ` style="width: ${safeWidth};"` : "";
       const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
       const caption = alt ? `<figcaption>${escapeHtml(alt)}</figcaption>` : "";
 
-      return `<figure data-image-layout="${layout}" data-align="${escapeHtml(align)}"${figureStyle}><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${titleAttr}${imageStyle} />${caption}</figure>`;
+      return `<figure data-image-layout="${layout}" data-align="${safeAlign}"${figureStyle}><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"${titleAttr}${imageStyle} />${caption}</figure>`;
     }
     default:
       return renderContent(node.content);

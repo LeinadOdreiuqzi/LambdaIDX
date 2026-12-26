@@ -92,6 +92,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+const INTERACTIVE_NODE_TYPES = new Set([
+  "mermaid",
+  "mermaidBlock",
+  "math",
+  "mathNode",
+  "pageBreak",
+]);
+
+function hasInteractiveContent(node: unknown): boolean {
+  if (!node || typeof node !== "object") return false;
+  const n = node as { type?: unknown; content?: unknown[] };
+  if (typeof n.type === "string" && INTERACTIVE_NODE_TYPES.has(n.type)) {
+    return true;
+  }
+  if (Array.isArray(n.content)) {
+    return n.content.some(hasInteractiveContent);
+  }
+  return false;
+}
+
 export default async function KnowledgePage({ params }: PageProps) {
   const { slug } = await params;
   const slugKey = slug.join("/");
@@ -126,6 +146,8 @@ export default async function KnowledgePage({ params }: PageProps) {
 
   const breadcrumbJsonLd = generateBreadcrumbJsonLd(BASE_URL, breadcrumbs);
 
+  const needsInteractiveJson = hasInteractiveContent(page.contentJson);
+
   return (
     <div className="animate-in fade-in duration-700">
       {/* Schema.org / JSON-LD Rich Snippets Scripts */}
@@ -142,7 +164,7 @@ export default async function KnowledgePage({ params }: PageProps) {
         <ArticleView
           title={page.title}
           content={renderTipTapToHtml(page.contentJson)}
-          contentJson={page.contentJson as Record<string, unknown>}
+          contentJson={needsInteractiveJson ? (page.contentJson as Record<string, unknown>) : undefined}
           breadcrumbs={breadcrumbs}
           relations={page.relations}
           tags={page.tags}

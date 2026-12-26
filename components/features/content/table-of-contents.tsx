@@ -42,12 +42,11 @@ export function TableOfContents({ editor }: TableOfContentsProps) {
         setHeadings(items);
       };
 
-      editor.on('update', updateTiptapHeadings);
-      editor.on('selectionUpdate', ({ editor }) => {
+      const handleSelectionUpdate = ({ editor: ed }: { editor: Editor }) => {
         // Find current heading based on selection
         let currentId = "";
-        editor.state.doc.descendants((node, pos) => {
-          if (node.type.name === 'heading' && pos <= editor.state.selection.from) {
+        ed.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'heading' && pos <= ed.state.selection.from) {
             currentId = node.textContent.toLowerCase()
               .trim()
               .replace(/\s+/g, "-")
@@ -55,11 +54,15 @@ export function TableOfContents({ editor }: TableOfContentsProps) {
           }
         });
         setActiveId(currentId);
-      });
+      };
+
+      editor.on('update', updateTiptapHeadings);
+      editor.on('selectionUpdate', handleSelectionUpdate);
 
       updateTiptapHeadings();
       return () => {
         editor.off('update', updateTiptapHeadings);
+        editor.off('selectionUpdate', handleSelectionUpdate);
       };
     }
 
@@ -110,22 +113,27 @@ export function TableOfContents({ editor }: TableOfContentsProps) {
     };
 
     let intersectionObserver: IntersectionObserver | void;
+    let mutationDebounceId: ReturnType<typeof setTimeout> | undefined;
     const timeoutId = setTimeout(() => {
       intersectionObserver = scanHeaders();
-    }, 500);
+    }, 300);
 
     const mutationObserver = new MutationObserver(() => {
-      if (intersectionObserver) intersectionObserver.disconnect();
-      intersectionObserver = scanHeaders();
+      if (mutationDebounceId) clearTimeout(mutationDebounceId);
+      mutationDebounceId = setTimeout(() => {
+        if (intersectionObserver) intersectionObserver.disconnect();
+        intersectionObserver = scanHeaders();
+      }, 150);
     });
 
     const articleBody = document.querySelector(".prose-custom");
     if (articleBody) {
-      mutationObserver.observe(articleBody, { childList: true, subtree: true, characterData: true });
+      mutationObserver.observe(articleBody, { childList: true, subtree: true });
     }
 
     return () => {
       clearTimeout(timeoutId);
+      if (mutationDebounceId) clearTimeout(mutationDebounceId);
       if (intersectionObserver) intersectionObserver.disconnect();
       mutationObserver.disconnect();
     };

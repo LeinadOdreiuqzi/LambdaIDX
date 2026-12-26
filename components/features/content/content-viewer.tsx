@@ -92,10 +92,14 @@ export function ContentViewer({ contentJson, initialHtml }: ContentViewerProps) 
     },
   });
 
+  const isFirstRenderRef = React.useRef(true);
   React.useEffect(() => {
-    if (editor && contentJson) {
-      editor.commands.setContent(contentJson);
+    if (!editor || !contentJson) return;
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      return;
     }
+    editor.commands.setContent(contentJson);
   }, [contentJson, editor]);
 
   if (!editor) {

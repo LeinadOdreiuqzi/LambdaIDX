@@ -1,11 +1,23 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { Cross2Icon, CheckIcon } from "@radix-ui/react-icons";
 import { useFavorites } from "@/hooks/use-favorites";
 import { FavoriteFolder, PresetColor, PresetIcon } from "@/types/favorites";
 import { getFolderIconComponent } from "./nav-favorites-rail";
-import { MiniNoteEditor } from "./mini-note-editor";
+
+const MiniNoteEditor = dynamic(
+  () => import("./mini-note-editor").then((mod) => mod.MiniNoteEditor),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[260px] border border-zinc-200 dark:border-zinc-800 rounded-2xl bg-zinc-50 dark:bg-zinc-950 flex items-center justify-center text-xs text-zinc-400">
+        Cargando editor...
+      </div>
+    ),
+  }
+);
 
 const PRESET_ICONS: PresetIcon[] = [
   "folder",

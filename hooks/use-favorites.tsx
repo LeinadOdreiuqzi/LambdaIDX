@@ -88,13 +88,16 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Write state to localStorage and broadcast event
+  // Write state to localStorage (native "storage" event syncs other tabs without double-parsing on this tab)
   const saveData = useCallback((newFolders: FavoriteFolder[], newItems: FavoriteItem[]) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ folders: newFolders, items: newItems }));
-      window.dispatchEvent(new Event(SYNC_EVENT));
     } catch (e) {
-      console.error("Failed to save favorites to localStorage", e);
+      if (e instanceof DOMException && (e.name === "QuotaExceededError" || e.code === 22)) {
+        console.warn("Favorites storage quota exceeded; consider removing large notes.");
+      } else {
+        console.error("Failed to save favorites to localStorage", e);
+      }
     }
   }, []);
 

@@ -150,6 +150,8 @@ const ImageResizeComponent = (props: NodeViewProps) => {
           src={src}
           alt={alt}
           title={title}
+          loading="lazy"
+          decoding="async"
           draggable={false}
           className={cn(
             "rounded-xl object-cover shadow-2xl w-full border border-transparent select-none transition-all",

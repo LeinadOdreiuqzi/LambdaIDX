@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
   images: {
     // Keep AVIF optimization disabled until the upstream libheif/sharp stack is confirmed safe.
     formats: ['image/webp'],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '*.public.blob.vercel-storage.com',
+      },
+    ],
   },
   async headers() {
     return [

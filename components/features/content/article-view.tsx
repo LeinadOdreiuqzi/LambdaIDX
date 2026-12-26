@@ -1,13 +1,38 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { TableOfContents } from "./table-of-contents";
 import { RelationalPanel } from "./relational-panel";
 import { MobileTOC } from "./mobile-toc";
 import { ImageLightbox } from "./image-lightbox";
-import { ContentViewer } from "./content-viewer";
 import { useNavigation } from "@/hooks/use-navigation";
+
+const ContentViewer = dynamic(
+  () => import("./content-viewer").then((mod) => mod.ContentViewer),
+  { ssr: false }
+);
+
+const INTERACTIVE_NODE_TYPES = new Set([
+  "mermaid",
+  "mermaidBlock",
+  "math",
+  "mathNode",
+  "pageBreak",
+]);
+
+function hasInteractiveNodes(node: unknown): boolean {
+  if (!node || typeof node !== "object") return false;
+  const n = node as { type?: unknown; content?: unknown[] };
+  if (typeof n.type === "string" && INTERACTIVE_NODE_TYPES.has(n.type)) {
+    return true;
+  }
+  if (Array.isArray(n.content)) {
+    return n.content.some(hasInteractiveNodes);
+  }
+  return false;
+}
 import { useFavorites } from "@/hooks/use-favorites";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -98,6 +123,11 @@ export function ArticleView({
     router.push(`${pathname}?${params.toString()}`, { scroll: true });
   }, [searchParams, router, pathname]);
 
+  const needsInteractiveViewer = useMemo(
+    () => Boolean(contentJson && (totalPages > 1 || hasInteractiveNodes(contentJson))),
+    [contentJson, totalPages]
+  );
+
   // La tabla de contenido permanece visible siempre que la barra lateral esté abierta, independientemente de la dirección de desplazamiento.
   const isTocVisible = isRightSidebarOpen;
 
@@ -160,7 +190,7 @@ export function ArticleView({
            while .breakout children (pre, img, table) go full width.
            .prose-custom handles only typographic styling of child elements. */}
       <div className="content-grid prose-custom" onClick={handleContentClick}>
-        {contentJson ? (
+        {needsInteractiveViewer && contentJson ? (
           <ContentViewer
             key={currentPage}
             contentJson={pages[currentPage - 1]}
